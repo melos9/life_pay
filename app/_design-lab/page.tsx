@@ -968,7 +968,7 @@ function ThemeG_Expense() {
       })}
 
       {/* Stacked bars (one per year) */}
-      {ROWS.map((r, i) => {
+      {ROWS.map((r) => {
         const cx = scale.x(r.age);
         let prev = 0;
         return (

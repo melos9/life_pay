@@ -28,6 +28,7 @@ export default function AboutPage() {
           <li>小中高の費用を文部科学省「令和5年度 子供の学習費調査」訂正版に合わせ、学年平均に含まれる入学時の費用を二重に加えないようにしました。</li>
           <li>年次試算では、退職後もローン完済年まで返済額を計上するようにしました。以前に保存した入力でも、再計算すると結果が変わる場合があります。</li>
           <li><Link href="/guide/hitsuyou-shikin#pension-bridge" className="underline">年金までのつなぎ資金</Link>を、退職後に働く場合と働かない場合で比較できるようにしました。</li>
+          <li>退職前に積み立てを続ける年数がない人にも積立額を提案していた表示を廃止しました。結果画面と<Link href="/guide/kakei-minaoshi#fixed-cost-case" className="underline">固定費の計算例</Link>では、元の条件と一つ変えた条件を同じ計算式で比べられます。</li>
         </ul>
       </section>
       <section>

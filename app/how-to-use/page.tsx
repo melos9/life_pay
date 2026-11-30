@@ -32,6 +32,7 @@ export default function HowToUsePage() {
         <li>生活費・住居費は月額、その他の特別支出は年額です。子供の食費などを子供別に入力するなら、世帯の生活費からその分を除きます。</li>
         <li>必要に応じて「子供の費用」「配偶者」「リタイア後の収入（サイド収入）」を入力します。</li>
         <li>「計算する」を押し、退職した年・年金が始まる年・教育費が重なる年を「年次明細」で見比べます。入力を変えたら「再計算する」を押してください。</li>
+        <li>結果の「条件を一つだけ変えて比べる」では、元の入力を保存したまま、退職後の生活費・本人の退職年齢・退職後の利回りの違いを試せます。自分の計画で適用できる項目だけ表示します。<Link className="underline" href="/guide/kakei-minaoshi#fixed-cost-case">月5,000円の見直し例</Link>なら、何も入力せずに試せます。</li>
       </ol>
 
       <h2 id="model" className="mt-6 scroll-mt-24 text-lg font-semibold text-zinc-900">年末資産を1年分、手で確かめる</h2>

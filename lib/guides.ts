@@ -71,10 +71,10 @@ export const GUIDES: Guide[] = [
     title: "FIRE達成までのロードマップ",
     heading: "FIRE達成までのロードマップ｜家計改善・入金力・NISA/iDeCoの活かし方",
     description:
-      "FIREを目指すための現実的な進め方を、家計の把握・支出の見直し・入金力アップ・NISA/iDeCoの活用・出口戦略の5段階で解説。今日から始められる具体的なアクションに落とし込みます。",
+      "手取り年400万円のうち何割を残すと支出の25倍に届くか、年間積立額と到達年を比較。退職の可否との違いを確かめたうえで、家計の把握から取り崩しまでを5段階で整理します。",
     category: "実践",
     readingMinutes: 10,
-    updated: "2026-04-01",
+    updated: "2026-11-30",
   },
   {
     slug: "nisa-ideco",
@@ -112,13 +112,13 @@ export const GUIDES: Guide[] = [
   {
     slug: "kakei-minaoshi",
     related: ["hitsuyou-shikin", "kyouiku-hi", "roadmap"],
-    title: "入金力を高める家計見直し",
-    heading: "入金力を高める家計見直し術｜固定費削減と先取り貯蓄のコツ",
+    title: "月5,000円の固定費と退職後の残高",
+    heading: "固定費を月5,000円減らすと、退職後の資産はいつまで持つ？",
     description:
-      "FIRE達成のスピードを決める「入金力（毎月の投資額）」を高めるための家計見直しを解説。通信・保険・住居・サブスクなど固定費の削り方、先取り貯蓄の仕組み化、無理なく続けるコツを具体的に紹介します。",
+      "60歳で退職し65歳から年金を受け取る架空の単身世帯で、通信費を見直した場合の年末残高と不足が始まる年を比較。年金前の5年間と受給後を、同じ年次明細で検算できます。",
     category: "家計",
-    readingMinutes: 9,
-    updated: "2026-04-01",
+    readingMinutes: 4,
+    updated: "2026-11-30",
   },
   {
     slug: "rougo-2000man",

@@ -76,6 +76,7 @@ export default function GuideIndexPage() {
           <h2 className="font-semibold">いま確認したいこと</h2>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             <li><Link href="/guide/hitsuyou-shikin#pension-bridge" className="underline underline-offset-2">年金が始まる前の5年間、いくら取り崩すか</Link> ── 副収入あり・なしを比較</li>
+            <li><Link href="/guide/kakei-minaoshi#fixed-cost-case" className="underline underline-offset-2">月5,000円の固定費を減らすと、退職後の残高は何年持つか</Link> ── 見直し前後を同じ年齢で比較</li>
             <li><Link href="/guide/kyouiku-hi#overlap" className="underline underline-offset-2">大学の入学料ときょうだいの学費が同じ年に来るとき</Link> ── 年次明細で検算</li>
             <li><Link href="/guide/4percent-rule" className="underline underline-offset-2">年間支出の25倍をどう読むか</Link> ── 米国の研究と本ツールの違い</li>
           </ul>

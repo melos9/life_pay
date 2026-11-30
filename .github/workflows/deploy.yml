@@ -39,6 +39,9 @@ jobs:
           NEXT_PUBLIC_BASE_PATH: ""
         run: npm run build
 
+      - name: Check published pages and links
+        run: python3 scripts/check-export.py
+
       - name: Ensure .nojekyll
         run: touch out/.nojekyll
 
