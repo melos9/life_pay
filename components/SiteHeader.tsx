@@ -6,9 +6,8 @@ import { useEffect, useRef, useState } from "react";
 const NAV_LINKS = [
   { href: "/", label: "シミュレーター" },
   { href: "/guide", label: "ガイド" },
-  { href: "/how-to-use", label: "使い方" },
-  { href: "/disclaimer", label: "免責事項" },
-  { href: "/privacy-policy", label: "プライバシーポリシー" },
+  { href: "/how-to-use", label: "使い方・計算の根拠" },
+  { href: "/about", label: "運営・編集方針" },
   { href: "/contact", label: "お問い合わせ" },
 ];
 

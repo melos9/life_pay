@@ -2,6 +2,10 @@ import Link from "next/link";
 import { pageMetadata, breadcrumbJsonLd, articleJsonLd } from "@/lib/seo";
 import { getGuide } from "@/lib/guides";
 import { RelatedGuides } from "@/components/RelatedGuides";
+import {
+  ENTRANCE_FEE, NATIONAL_TUITION_SOURCE, SCHOOL_ANNUAL_AVERAGE, SCHOOL_COST_SOURCE,
+  STUDENT_COST_SOURCE, UNIV_PER_YEAR, type UniversityType,
+} from "@/lib/education";
 
 const guide = getGuide("kyouiku-hi")!;
 
@@ -25,18 +29,9 @@ const ARTICLE_JSON_LD = articleJsonLd({
   dateModified: guide.updated,
 });
 
-// アプリ本体（app/page.tsx）と同じ、文部科学省・JASSO・e-Gov を参照した標準額（年額）に基づく目安。
-const STAGE_ROWS: Array<[string, string, string]> = [
-  ["小学校（6年）", "約11万円/年", "約101万円/年"],
-  ["中学校（3年）", "約17万円/年", "約107万円/年"],
-  ["高校（3年）", "約31万円/年", "約75万円/年"],
-];
-
-const UNIV_ROWS: Array<[string, string]> = [
-  ["国公立大学（4年）", "約240万円"],
-  ["私立大学・文系（4年）", "約410万円"],
-  ["私立大学・理系（4年）", "約550万円"],
-];
+const yen = (n: number) => `${n.toLocaleString("ja-JP")}円`;
+const universityPaths: Exclude<UniversityType, "進学しない">[] = ["国公立", "私立文系", "私立理系"];
+const firstYear = (path: UniversityType) => UNIV_PER_YEAR[path] + ENTRANCE_FEE.大学[path];
 
 export default function KyouikuHiPage() {
   return (
@@ -86,8 +81,7 @@ export default function KyouikuHiPage() {
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">段階別の教育費（年額の目安）</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              まずは学校に通うことでかかる費用（授業料・給食費など、塾や習い事を除く）の目安です。
-              私立は公立の数倍になることがわかります。
+              下表は学校教育費（入学時の費用も含む）と給食費の合計です。学校外の塾や習い事を含む「学習費総額」とは違います。
             </p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[420px] border-collapse text-sm">
@@ -99,19 +93,20 @@ export default function KyouikuHiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {STAGE_ROWS.map((row) => (
-                    <tr key={row[0]} className="border-b border-zinc-100">
-                      <td className="py-2.5 pr-3 font-medium text-zinc-900">{row[0]}</td>
-                      <td className="py-2.5 pr-3 text-zinc-700">{row[1]}</td>
-                      <td className="py-2.5 text-zinc-700">{row[2]}</td>
+                  {Object.entries(SCHOOL_ANNUAL_AVERAGE).map(([stage, costs]) => (
+                    <tr key={stage} className="border-b border-zinc-100">
+                      <th scope="row" className="py-2.5 pr-3 text-left font-medium text-zinc-900">{stage}</th>
+                      <td className="py-2.5 pr-3 text-zinc-700">{yen(costs.公立)}</td>
+                      <td className="py-2.5 text-zinc-700">{yen(costs.私立)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              ※ 文部科学省「子供の学習費調査」の学校教育費＋学校給食費を参考にした標準額。学習塾・習い事などの
-              学校外活動費は含みません（別途下記で解説）。金額は年度や地域で変動します。
+            <p className="mt-3 text-sm leading-relaxed text-zinc-600">
+              出典：<a href={SCHOOL_COST_SOURCE} className="underline underline-offset-2">文部科学省「令和5年度 子供の学習費調査」訂正版、調査結果の概要・表1</a>。
+              小中学校は学校教育費＋学校給食費、高校は全日制の学校教育費です。
+              試算では、平均年額 × 在学年数のうち、入学金として仮定した分だけを入学年に寄せています。表の平均に入学金をもう一度足す計算ではありません。
             </p>
           </section>
 
@@ -130,18 +125,35 @@ export default function KyouikuHiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {UNIV_ROWS.map((row) => (
-                    <tr key={row[0]} className="border-b border-zinc-100">
-                      <td className="py-2.5 pr-3 font-medium text-zinc-900">{row[0]}</td>
-                      <td className="py-2.5 font-semibold text-zinc-900">{row[1]}</td>
+                  {universityPaths.map((path) => (
+                    <tr key={path} className="border-b border-zinc-100">
+                      <th scope="row" className="py-2.5 pr-3 text-left font-medium text-zinc-900">{path}</th>
+                      <td className="py-2.5 font-semibold text-zinc-900">{yen(UNIV_PER_YEAR[path] * 4 + ENTRANCE_FEE.大学[path])}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              ※ 国公立は文部科学省令の標準額（入学料・授業料）、私立はJASSO「学生生活調査」等を参考にした目安。
-              医歯薬系や一人暮らしの場合はさらに大きくなります。
+            <p className="mt-3 text-sm leading-relaxed text-zinc-600">
+              表は本ツールの年額 × 4 ＋ 入学料1回の試算です。「国公立」には
+              <a href={NATIONAL_TUITION_SOURCE} className="underline underline-offset-2">国立大学の省令の標準額</a>
+              を使用し、公立大学ごとの料金差は反映しません。私立の設定額は比較のための仮定で、志望校の納付額ではありません。
+              学費と生活費の区分は<a href={STUDENT_COST_SOURCE} className="underline underline-offset-2">日本学生支援機構「学生生活調査」</a>で、実際の入学料は各校の募集要項で確認してください。
+            </p>
+          </section>
+
+          <section id="overlap" className="mt-8 scroll-mt-24">
+            <h2 className="text-xl font-semibold text-zinc-900">試算例：きょうだいの大学4年と入学が重なる年</h2>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700">
+              親が50歳の年に上の子が21歳で国公立の4年生、下の子が18歳で私立理系に入学するとします。
+              この年の学費だけで、上の子の年額{yen(UNIV_PER_YEAR.国公立)} ＋ 下の子の年額{yen(UNIV_PER_YEAR.私立理系)} ＋ 入学料{yen(ENTRANCE_FEE.大学.私立理系)}
+              ＝ <strong>{yen(UNIV_PER_YEAR.国公立 + firstYear("私立理系"))}</strong>です。
+              下の子も国公立なら同じ年は{yen(UNIV_PER_YEAR.国公立 + firstYear("国公立"))}。家計にとっては4年分の総額だけでなく、この年に払えるかが違いになります。
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700">
+              手元で確かめるには、シミュレーターで現在年齢を50歳にし、2人の「子供の現在年齢」と進路を上記のとおり入力します。
+              「年次明細」の50歳の<strong>教育費</strong>を見て、下の子の大学だけを変えて再計算してください。
+              この例に下宿費・受験旅費・生活費は含みません。子供の生活費は別の列です。
             </p>
           </section>
 
@@ -149,9 +161,8 @@ export default function KyouikuHiPage() {
             <h2 className="text-xl font-semibold text-zinc-900">塾・習い事の費用も忘れずに</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               学校の費用に加えて、多くの家庭で発生するのが<strong>塾・習い事</strong>です。
-              受験を意識した学習塾は、学年が上がるほど費用も増える傾向があります（目安：小学校高学年で年30〜40万円、
-              中学・高校で年40〜55万円程度）。英会話・スイミング・ピアノといった習い事も、
-              1つあたり月5,000〜10,000円ほどが相場です。
+              このツールでは、通う場合の例として小学校高学年は年40万円、中学校は年45万円、高校は年55万円を計上します。
+              通わない子も含む全国平均ではありません。習い事は月謝を変更できます。季節講習や用具代が別なら、年間の実額を確認しましょう。
             </p>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               これらは選ぶかどうかを家庭で決められる費用です。すべてを詰め込むと負担が大きくなるため、

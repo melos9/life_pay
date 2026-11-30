@@ -77,7 +77,7 @@ export function articleJsonLd({
     datePublished,
     dateModified: dateModified ?? datePublished,
     mainEntityOfPage: { "@type": "WebPage", "@id": url },
-    author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    author: { "@type": "Person", name: `${SITE_NAME} 運営者`, url: absoluteUrl("/about") },
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
   };
 }

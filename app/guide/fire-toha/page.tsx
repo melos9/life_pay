@@ -132,8 +132,8 @@ export default function FireTohaPage() {
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               FIREに必要な資産は、ざっくりと{" "}
               <strong>「リタイア後の年間支出 × 25倍」</strong>{" "}
-              が目安とされます。これは、資産を年4%ずつ取り崩しても長期間なくならないとする
-              「4%ルール」の裏返しです（25倍＝1 ÷ 4%）。
+              が目安とされます。これは「初年度の支出が資産の4%に相当する」と置いた逆算です（25＝1 ÷ 0.04）。
+              毎年その時点の残高の4%で生活できる、あるいは資産が必ず持つという意味ではありません。
             </p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>月20万円で暮らす → 年240万円 × 25 ＝ <strong>6,000万円</strong></li>

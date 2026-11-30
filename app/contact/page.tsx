@@ -27,7 +27,7 @@ export default function ContactPage() {
 
       <h2 className="mt-6 text-lg font-semibold text-zinc-900">ご連絡先</h2>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
-        <li>life.pay.simulator@gmail.com</li>
+        <li><a href="mailto:life.pay.simulator@gmail.com" className="underline underline-offset-2">life.pay.simulator@gmail.com</a>（サイト運営者）</li>
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold text-zinc-900">お問い合わせの際にお伝えいただきたい内容</h2>
@@ -38,7 +38,8 @@ export default function ContactPage() {
         <li>発生した事象（ご期待されていた動作と実際の動作）</li>
         <li>再現の手順</li>
         <li>ご利用の端末・ブラウザ（例：iPhone Safari、Google Chrome など）</li>
-        <li>可能であれば画面のスクリーンショット</li>
+        <li>記事・計算根拠の訂正は、対象ページ、該当箇所、根拠となる公的資料の名称やURL</li>
+        <li>不具合は架空の入力例でお知らせください。家計の実額、入力を含む共有URL、個人情報の映った画面は不要です。</li>
       </ul>
 
       <h2 className="mt-6 text-lg font-semibold text-zinc-900">ご注意事項</h2>

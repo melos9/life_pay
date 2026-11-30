@@ -2,6 +2,7 @@ import Link from "next/link";
 import { pageMetadata, breadcrumbJsonLd, articleJsonLd } from "@/lib/seo";
 import { getGuide } from "@/lib/guides";
 import { RelatedGuides } from "@/components/RelatedGuides";
+import { PensionBridge } from "@/components/PensionBridge";
 
 const guide = getGuide("hitsuyou-shikin")!;
 
@@ -44,7 +45,7 @@ const STEPS = [
   {
     no: 4,
     title: "年金・サイド収入を差し引く",
-    body: "公的年金や、リタイア後も続ける副業・パートの収入があれば、その分だけ資産から取り崩す額が減ります。年間の不足額（支出−収入）を25倍し直すと、より現実的な必要資産になります。",
+    body: "副業はいつまで続けるか、年金はいつから入るかを分けます。65歳からの年金を60歳の支出から引くと、5年間の生活原資が抜け落ちます。下の早見計算でこの空白期間を切り出せます。",
   },
   {
     no: 5,
@@ -134,38 +135,27 @@ export default function HitsuyouShikinPage() {
             </ol>
           </section>
 
-          <section className="mt-8">
+          <section id="pension-bridge" className="mt-8 scroll-mt-24">
             <h2 className="text-xl font-semibold text-zinc-900">
-              計算例：会社員・夫婦世帯の場合
+              年金までのつなぎ資金はいくら？ 退職前に比べる早見計算
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              具体的なイメージをつかむために、簡単な例で計算してみましょう。
+              例として60歳で退職し、65歳から家計に使える年金が年200万円、支出は家賃込みで月25万円とします。
+              60〜64歳の5年間は、無収入なら25万円 × 12か月 × 5年＝<strong>1,500万円</strong>を資産から出します。
+              この間だけ月5万円働けば、必要な取り崩しは<strong>1,200万円</strong>。差は300万円で、年収60万円の25倍ではありません。
+              65歳以降はどちらも年300万円 − 年金200万円＝<strong>年100万円</strong>の不足です。
             </p>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[420px] border-collapse text-sm">
-                <tbody>
-                  {[
-                    ["リタイア後の月間生活費", "25万円"],
-                    ["年間生活費（×12）", "300万円"],
-                    ["素の必要資産（×25）", "7,500万円"],
-                    ["世帯の年金（受給後・年額）", "▲200万円/年"],
-                    ["年金開始後の年間不足額", "100万円"],
-                  ].map((row) => (
-                    <tr key={row[0]} className="border-b border-zinc-100">
-                      <td className="py-2.5 pr-3 text-zinc-700">{row[0]}</td>
-                      <td className="py-2.5 text-right font-semibold text-zinc-900">
-                        {row[1]}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <PensionBridge />
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              年金を受け取れるようになれば、取り崩しは年100万円ほどで済みます。一方で、
-              <strong>年金開始（65歳）までの空白期間</strong>は年金がない分だけ多く取り崩す必要があります。
-              つまり必要資産は「年金前」と「年金後」で分けて考えるのがコツです。
-              こうした期間ごとの違いは、年次で計算するシミュレーターを使うと一目でわかります。
+              <strong>読み方：</strong>最初の2つは退職から受給前年までの「合計」、最後は受給後の「1年分」です。そのまま足した額が老後の必要資産ではありません。
+              退職年齢だけを1歳遅らせて、何年分の支出が残るか比べてください。受給額と支出は一定、利回り・インフレは0%、副収入は受給開始で終了する仮定です。
+              税・社会保険料を別計算しないため、支出に含めるか、差し引いた収入を使い、二重に引かないでください。
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700">
+              年金額は全国平均ではなく、
+              <a href="https://www.nenkin.go.jp/denshibenri_kojin/n_net/utilization/estimatedamount.html" className="underline underline-offset-2">日本年金機構「ねんきんネット」の詳細な条件での試算</a>
+              で退職予定・受給開始を設定して確認します。夫婦で受給年が違う、家賃や教育費が変わる場合は、
+              <Link href="/" className="underline underline-offset-2">年次シミュレーター</Link>で別々に入力してください。
             </p>
           </section>
 

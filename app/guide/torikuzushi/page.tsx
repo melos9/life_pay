@@ -120,9 +120,9 @@ export default function TorikuzushiPage() {
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">「4%ルール」は取り崩しの目安</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              FIREでよく使われる<strong>4%ルール</strong>は、「年間支出の25倍の資産を作り、毎年4%ずつ取り崩せば、
-              長期間資産が枯渇しにくい」という考え方です。取り崩し戦略としては、この4%を
-              <strong>出発点の目安</strong>ととらえると実践しやすくなります。
+              <strong>4%ルール</strong>で4%を掛けるのは初年度の資産です。翌年以降は、初年に引き出した金額を物価に合わせて調整します。
+              例えば初年に240万円を使い、翌年の物価が変わらず残高が5,000万円になった場合、元のルールでは240万円のままです。
+              本ツールの「取り崩し率で指定」なら5,000万円 × 4%＝200万円がその年の生活費等の予算になります。
             </p>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>資産6,000万円 → 年240万円（月20万円）が取り崩しの目安</li>
