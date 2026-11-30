@@ -80,6 +80,8 @@ export default function FourPercentRulePage() {
               </strong>
               とする考え方です。米国の大学（トリニティ大学）の研究者らが、株式と債券を組み合わせたポートフォリオで
               過去の相場を検証した「トリニティスタディ」がよく知られた根拠です。
+              <a href="https://www.aaii.com/files/pdf/6794_retirement-savings-choosing-a-withdrawal-rate-that-is-sustainable.pdf" className="underline underline-offset-2">Cooley・Hubbard・Walz の原著（AAII Journal、1998年、英語PDF）</a>
+              の表3では、インフレ調整した引き出し額について、資産配分と取り崩し期間を変えて比較しています。
             </p>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               この研究では、株式と債券に分散したポートフォリオで年4%程度の取り崩しなら、
@@ -103,7 +105,7 @@ export default function FourPercentRulePage() {
               </p>
               <p className="mt-2 text-zinc-600">
                 例）年間支出300万円なら、300万円 × 25 ＝ 7,500万円が目安。
-                7,500万円の4%＝300万円を毎年引き出すイメージです。
+                初年は7,500万円の4%＝300万円。仮に翌年の物価が2%上がれば306万円で、翌年の残高の4%ではありません。
               </p>
             </div>
           </section>
@@ -157,8 +159,8 @@ export default function FourPercentRulePage() {
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>
-                <strong>米国・過去30年が前提：</strong>
-                元の研究は米国市場の歴史的リターンと30年という期間が前提です。より長い期間や別の国では結果が変わり得ます。
+                <strong>米国の過去の運用期間を検証：</strong>
+                原著では1926〜1995年のデータから15〜30年の期間を切り出しています。日本で50年間取り崩す計画の成功率を示した研究ではありません。
               </li>
               <li>
                 <strong>暴落のタイミングに弱い：</strong>
@@ -219,7 +221,8 @@ export default function FourPercentRulePage() {
               <Link href="/" className="underline underline-offset-2 hover:text-zinc-900">
                 シミュレーター
               </Link>{" "}
-              では、取り崩し率・利回り・インフレ率を変えながら将来の資産推移を確認できます。
+              の「取り崩し率で指定」は各年の年初残高に一定率を掛ける方式で、原著の再現ではありません。
+              生活水準を維持した場合を調べるには「支出額で指定」を選び、生活費とインフレ率を入力してください。
             </p>
           </section>
 

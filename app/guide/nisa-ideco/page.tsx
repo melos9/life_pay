@@ -27,7 +27,7 @@ const ARTICLE_JSON_LD = articleJsonLd({
 
 // 制度の主な違い。金額は目安で、最新は公的機関の公式情報を確認する前提。
 const COMPARE_ROWS: Array<[string, string, string]> = [
-  ["非課税で入れる上限", "年360万円／生涯1,800万円", "月1.2〜6.8万円（職業で異なる）"],
+  ["拠出・投資の上限", "成人：年360万円／保有限度額1,800万円", "加入区分・企業年金の掛金・適用月により異なる"],
   ["運用益への課税", "非課税", "非課税"],
   ["掛金の所得控除", "なし", "全額が所得控除の対象"],
   ["引き出しやすさ", "いつでも引き出せる", "原則60歳まで引き出せない"],
@@ -109,8 +109,8 @@ export default function NisaIdecoPage() {
               </table>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              ※ 制度の内容・上限額は改正されることがあります。最新の正確な情報は金融庁「NISA特設ウェブサイト」や
-              iDeCo公式サイト（国民年金基金連合会）でご確認ください。
+              NISAの対象枠・売却後の再利用は<a href="https://www.fsa.go.jp/policy/nisa2/know/index.html" className="underline">金融庁「NISAを知る」</a>、
+              iDeCoの拠出限度額は<a href="https://www.gov-online.go.jp/article/202412/entry-6825.html" className="underline">政府広報オンライン「2026年12月制度改正のポイント」</a>を参照してください。
             </p>
           </section>
 
@@ -166,8 +166,8 @@ export default function NisaIdecoPage() {
               </li>
               <li>
                 <strong>掛金の上限は職業で異なる：</strong>
-                自営業（第1号被保険者）は月6.8万円、会社員（企業年金がない場合）は月2.3万円などが目安です。
-                企業年金の有無や制度改正で変わるため、加入前に必ず最新の上限を確認しましょう。
+                例えば企業年金のない会社員の上限は、2026年11月分までは月2.3万円、同年12月分からは月6.2万円です。
+                企業年金がある人にはこの例をそのまま使えません。勤務先の制度と掛金を確認してください。
               </li>
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">

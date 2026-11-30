@@ -25,15 +25,12 @@ const ARTICLE_JSON_LD = articleJsonLd({
   dateModified: guide.updated,
 });
 
-const SAVINGS_RATE_ROWS: Array<[string, string]> = [
-  ["10%", "約50年"],
-  ["20%", "約37年"],
-  ["30%", "約28年"],
-  ["40%", "約22年"],
-  ["50%", "約17年"],
-  ["60%", "約12〜13年"],
-  ["70%", "約8〜9年"],
-];
+const savingsRows = [10, 20, 30, 40, 50, 60, 70].map((percent) => {
+  const saved = 400 * percent / 100; // 万円、年末に積み立て
+  const target = 25 * (400 - saved);
+  const years = Math.ceil(Math.log1p(target * 0.05 / saved) / Math.log1p(0.05));
+  return { percent, saved, target, years };
+});
 
 export default function RoadmapPage() {
   return (
@@ -79,36 +76,39 @@ export default function RoadmapPage() {
             </p>
           </header>
 
-          <section className="mt-8">
+          <section id="savings-benchmark" className="mt-8 scroll-mt-24">
             <h2 className="text-xl font-semibold text-zinc-900">
-              カギを握るのは「貯蓄率」
+              手取り400万円のうち何割を残せば、支出の25倍に届くか
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              FIREに到達するまでの年数は、収入の多さよりも<strong>貯蓄率（手取りのうち投資に回す割合）</strong>に
-              大きく左右されます。貯蓄率が高いほど、必要資産が小さくなり（支出が少ない）、同時に貯まるスピードも速くなる
-              ――この二重の効果で到達年数が一気に縮むためです。
+              資産ゼロから始め、手取り年400万円のうち使わなかった分を毎年末に積み立てる例です。
+              退職後も同額を使うと仮定すると、今の支出を減らすことで年の積立額が増え、目安とする金額も下がります。
+              一方、今だけの節約で退職後の支出は変えないなら、下がるのは目標額ではなく、そこに届くまでの年数です。
             </p>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[360px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-zinc-200 text-left text-zinc-500">
                     <th className="py-2 pr-3 font-medium">貯蓄率</th>
-                    <th className="py-2 font-medium">FIRE到達までの年数（目安）</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">年の積立</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">支出の25倍</th>
+                    <th scope="col" className="py-2 font-medium">初めて届く年末</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {SAVINGS_RATE_ROWS.map((row) => (
-                    <tr key={row[0]} className="border-b border-zinc-100">
-                      <td className="py-2.5 pr-3 font-medium text-zinc-900">{row[0]}</td>
-                      <td className="py-2.5 text-zinc-700">{row[1]}</td>
+                  {savingsRows.map(({ percent, saved, target, years }) => (
+                    <tr key={percent} className="border-b border-zinc-100">
+                      <th scope="row" className="py-2.5 pr-3 text-left font-medium text-zinc-900">{percent}%</th>
+                      <td>{saved}万円</td><td>{target.toLocaleString("ja-JP")}万円</td><td>{years}年目</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
-              ※ 資産ゼロから、実質利回り年5%・取り崩し率4%を仮定した場合のイメージです。前提が変われば年数も変わります。
-              あくまで貯蓄率の影響の大きさを示すための概算です。
+            <p className="mt-3 text-sm leading-relaxed text-zinc-700">
+              例えば貯蓄率50%なら年間支出は200万円で、目安は5,000万円。「前年末残高×1.05＋200万円」を繰り返すと、
+              16年目は約4,731万円、17年目は約5,168万円です。税・手数料を引いたあとの実質利回りを毎年5%と置いた例で、予想収益率ではありません。
+              この表は年金や教育費を含まず、退職できる年齢も判定しません。<Link className="underline" href="/how-to-use#model">本体の年次試算</Link>は、年末一括でなく年の途中で収支が発生するとして計算します。
             </p>
           </section>
 
@@ -124,8 +124,7 @@ export default function RoadmapPage() {
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">ステップ2：支出を最適化する</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              支出の見直しは<strong>固定費から</strong>が鉄則です。一度見直せば効果がずっと続くうえ、
-              我慢によるストレスが小さいからです。
+              「働いている間だけかかる費用」と「辞めた後も続く費用」を分けて、同じ契約を二度減らさないようにします。
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
               <li><strong>通信費：</strong>格安SIMや料金プランの見直し。</li>
@@ -135,16 +134,15 @@ export default function RoadmapPage() {
               <li><strong>車：</strong>本当に必要か、維持費まで含めて再検討する。</li>
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              支出を下げると、貯蓄に回せる額が増えるだけでなく、必要資産（年間支出×25）そのものも小さくなります。
-              まさに一石二鳥のステップです。
+              退職後だけ生活費を下げる場合、退職時の年初資産は増えません。
+              <Link className="underline" href="/guide/kakei-minaoshi#fixed-cost-case">月5,000円を見直した単身世帯の明細</Link>で、年金前と受給後の残高の差を検算できます。
             </p>
           </section>
 
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">ステップ3：入金力を上げる</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              支出の削減には下限がありますが、収入の伸びしろには上限がありません。
-              <strong>入金力（投資に回せる金額）</strong>を高めることは、FIREを早める強力なエンジンです。
+              収入が増えても、額面の増加がそのまま積立額になるわけではありません。手取りと、働くために増える支出の差で考えます。
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>昇給・昇格や、条件のよい会社への転職を検討する。</li>
@@ -163,7 +161,7 @@ export default function RoadmapPage() {
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               同じ金額・同じ利回りでも、税金の有無で手元に残るお金は変わります。日本には運用益が非課税になる
-              制度があり、これを使わない手はありません。
+              制度があります。ただし、必要なときに引き出せるかどうかは制度によって異なります。
             </p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>
@@ -212,7 +210,7 @@ export default function RoadmapPage() {
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">まとめ</h2>
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-zinc-700">
-              <li>FIRE到達年数を決めるのは収入より貯蓄率。</li>
+              <li>貯蓄率の表が示すのは支出の25倍に届く年。実際の退職後に資金が持つかは年次で確認する。</li>
               <li>現在地の把握 → 固定費の最適化 → 入金力アップ → 非課税運用 → 出口戦略、の順で進める。</li>
               <li>NISA・iDeCoを役割分担して活用し、税引き後の効率を高める。</li>
               <li>取り崩しルールと現金クッションを事前に決めておくと安心。</li>

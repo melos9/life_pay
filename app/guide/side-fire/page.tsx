@@ -124,8 +124,9 @@ export default function SideFirePage() {
               </table>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              月10万円を稼ぐだけで、必要資産の目安が7,500万円から4,500万円へと、3,000万円も下がります。
-              少しの労働収入が、FIRE達成のハードルを大きく下げることがわかります。
+              月10万円の収入が続く前提なら25倍の目安は7,500万円から4,500万円に変わります。
+              一方、働くのが5年間だけなら、運用・物価変動を除いた収入の合計は600万円です。3,000万円を差し引くことはできません。
+              <Link href="/guide/hitsuyou-shikin#pension-bridge" className="underline underline-offset-2">年金までのつなぎ資金の早見計算</Link>では、期限つきの副収入を無収入の場合と比べられます。
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
               ※ 年4%で取り崩す前提の「25倍の法則」による単純化した目安です。税金・社会保険料・インフレ・

@@ -64,11 +64,7 @@ export default function GuideIndexPage() {
             FIREガイド
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-            FIRE（Financial Independence, Retire
-            Early＝経済的自立と早期リタイア）は、十分な資産を築いて運用益で生活し、働き方を自由に選べる状態を指します。
-            とはいえ「結局いくら必要なのか」「自分の家計で本当に実現できるのか」は、言葉の意味を知るだけではわかりません。
-            このガイドでは、FIREの基礎から必要資金の計算、教育費の備え、達成までの具体的な手順までを、
-            はじめての人にもわかりやすい順番で解説します。読み終えたら、
+            退職後の家計で確かめたいことから選んでください。年金の受給開始や進学の時期など、手元の数字で計算例を確かめたら、
             <Link href="/" className="mx-0.5 underline underline-offset-2 hover:text-zinc-900">
               資産シミュレーター
             </Link>
@@ -76,7 +72,18 @@ export default function GuideIndexPage() {
           </p>
         </header>
 
+        <nav aria-label="目的別のガイド" className="mt-6 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
+          <h2 className="font-semibold">いま確認したいこと</h2>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            <li><Link href="/guide/hitsuyou-shikin#pension-bridge" className="underline underline-offset-2">年金が始まる前の5年間、いくら取り崩すか</Link> ── 副収入あり・なしを比較</li>
+            <li><Link href="/guide/kakei-minaoshi#fixed-cost-case" className="underline underline-offset-2">月5,000円の固定費を減らすと、退職後の残高は何年持つか</Link> ── 見直し前後を同じ年齢で比較</li>
+            <li><Link href="/guide/kyouiku-hi#overlap" className="underline underline-offset-2">大学の入学料ときょうだいの学費が同じ年に来るとき</Link> ── 年次明細で検算</li>
+            <li><Link href="/guide/4percent-rule" className="underline underline-offset-2">年間支出の25倍をどう読むか</Link> ── 米国の研究と本ツールの違い</li>
+          </ul>
+        </nav>
+
         <section className="mt-8 space-y-4">
+          <h2 className="text-lg font-semibold">すべてのガイド</h2>
           {GUIDES.map((g, index) => (
             <Link
               key={g.slug}
@@ -94,9 +101,9 @@ export default function GuideIndexPage() {
                   約{g.readingMinutes}分で読めます
                 </span>
               </div>
-              <h2 className="mt-3 text-base font-semibold text-zinc-900 sm:text-lg">
+              <h3 className="mt-3 text-base font-semibold text-zinc-900 sm:text-lg">
                 {g.heading}
-              </h2>
+              </h3>
               <p className="mt-2 text-sm leading-relaxed text-zinc-600">
                 {g.description}
               </p>

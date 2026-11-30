@@ -2,196 +2,26 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { GUIDES } from "@/lib/guides";
-// import { AdSlot } from "../components/AdSlot"; // AdSense審査通過後に有効化
+import {
+  ENTRANCE_FEE, GRAD_PER_YEAR, TUITION_PER_YEAR, UNIV_PER_YEAR,
+  NATIONAL_TUITION_SOURCE, SCHOOL_COST_SOURCE, STUDENT_COST_SOURCE,
+  type SchoolType, type HighSchoolType, type UniversityType, type GraduateType,
+} from "@/lib/education";
+import { monthlyHousingAtAge } from "@/lib/housing";
+import { SITE_NAME, SITE_DESCRIPTION, absoluteUrl } from "@/lib/site";
+import {
+  DEFAULT_SETTINGS, DEFAULT_CHILD_LIVING_COSTS, GRAD_DURATION, CRAM_PER_YEAR, KOKUMIN_NENKIN_FULL,
+  simulate, retiredBudgetStartAge, clampNumber, childYearlyCost, childLessonsYearlyCost, childLivingYearlyCost,
+  type FireSettings, type YearRow, type Child, type ChildLesson, type LessonType,
+  type ChildAgeInputMode, type ChildLivingStage,
+} from "@/lib/forecast";
+import { PlanComparison } from "@/components/PlanComparison";
 
 // =============================================================================
 // Types & constants
 // =============================================================================
 
 const SETTINGS_KEY = "life_pay_fire_settings";
-
-type SchoolType = "公立" | "私立";
-type HighSchoolType = "公立" | "私立" | "進学しない";
-type UniversityType = "国公立" | "私立文系" | "私立理系" | "進学しない";
-type GraduateType = "進学しない" | "国公立修士" | "私立修士" | "国公立博士" | "私立博士";
-type ChildAgeInputMode = "currentAge" | "birthPlan";
-type LessonType =
-  | "英会話"
-  | "テニス"
-  | "サッカー"
-  | "ピアノ"
-  | "スイミング"
-  | "ダンス"
-  | "プログラミング"
-  | "その他";
-type ChildLivingStage = "未就学" | "小学生" | "中学生" | "高校生" | "大学生";
-
-interface ChildLesson {
-  id: string;
-  type: LessonType;
-  name: string;
-  monthlyCost: number;
-  startAge: number;
-  endAge: number;
-}
-
-interface Child {
-  id: string;
-  name: string;
-  /** 親が何歳のときに生まれた / 生まれる予定か */
-  birthAtParentAge: number;
-  /** UI表示用。すでにいる子は現在年齢、将来の子は予定時期で入力する。 */
-  ageInputMode?: ChildAgeInputMode;
-  elementary: SchoolType;
-  juniorHigh: SchoolType;
-  highSchool: HighSchoolType;
-  university: UniversityType;
-  graduate: GraduateType;
-  /** 旧スキーマ互換。現在は cramStages を見る。 */
-  cramSchool?: boolean;
-  /** 各学期で塾に通わせるか */
-  cramStages: {
-    小学校低学年: boolean;
-    小学校高学年: boolean;
-    中学校: boolean;
-    高校: boolean;
-  };
-  /** 子供本人にかかる生活費。親世帯の生活費とは独立して計上する。 */
-  livingCosts: Record<ChildLivingStage, number>;
-  /** 塾以外の習い事。複数登録でき、期間は子供の年齢で指定する。 */
-  lessons: ChildLesson[];
-}
-
-interface Spouse {
-  enabled: boolean;
-  name: string;
-  /** 0なら未婚 / 未来の年齢で出会う場合 marryAtSelfAge に未来の自分の年齢を入れる */
-  marryAtSelfAge: number;
-  /** 現在（または結婚時点）の配偶者年齢 */
-  ageAtMarry: number;
-  annualIncome: number;
-  applyAnnualIncomeGrowth: boolean;
-  annualIncomeGrowthRate: number;
-  retireAge: number;
-  pensionAnnual: number;
-  pensionStartAge: number;
-  hasKousei: boolean;
-  workStartAge: number;
-}
-
-interface FireSettings {
-  currentAge: number;
-  retireAge: number;
-  lifeAge: number;
-  currentAssets: number;
-  annualIncome: number;
-  applyAnnualIncomeGrowth: boolean;
-  annualIncomeGrowthRate: number;
-  monthlyLiving: number;
-  housingType: "賃貸" | "持ち家";
-  monthlyHousing: number;
-  housingEndAge: number;
-  /** 持ち家の住宅ローン完済後に発生する維持費（固定資産税・修繕積立等、月額・現在価値） */
-  monthlyHousingMaintenance: number;
-  monthlyLivingRetired: number;
-  monthlyHousingRetired: number;
-  /** サイドFIRE用：リタイア後の労働・事業収入など（年額・現在価値） */
-  sideIncomeAnnual: number;
-  applySideIncomeGrowth: boolean;
-  sideIncomeGrowthRate: number;
-  /** サイド収入をこの年齢まで継続すると仮定 */
-  sideIncomeUntilAge: number;
-  /** 退職時に一度だけ受け取る退職金（任意） */
-  retirementBonus: number;
-  otherAnnual: number;
-  otherAnnualRetired: number;
-  children: Child[];
-  /** 取り崩しモード。expense=支出額ベース / percent=資産の一定割合（願望取り崩し率） */
-  withdrawalMode: "expense" | "percent";
-  withdrawalPercent: number;
-  /** リタイア後支出を自分のリタイア時点で始めるか、夫婦両方のリタイア後に始めるか。 */
-  retirementExpenseTiming: "self" | "allRetired";
-  returnRate: number;
-  inflationRate: number;
-  pensionAnnual: number;
-  pensionWorkStartAge: number;
-  pensionKokuminMonthly: number;
-  pensionKouseiMonthly: number;
-  /** 厚生年金に加入していたか（会社員想定の自動算出に使用） */
-  hasKousei: boolean;
-  pensionStartAge: number;
-  retireReturnRate: number;
-  spouse: Spouse;
-}
-
-// 文部科学省「令和5年度 子供の学習費調査」の「学校教育費＋学校給食費」（年額）。
-// 学校外活動費（塾・習い事）は本アプリで別途入力するため除外し、二重計上を回避。
-// 出典: https://www.mext.go.jp/b_menu/toukei/chousa03/gakushuuhi/kekka/k_detail/mext_00002.html
-const TUITION_PER_YEAR: {
-  小学校: Record<SchoolType, number>;
-  中学校: Record<SchoolType, number>;
-  高校: Record<HighSchoolType, number>;
-} = {
-  小学校: { 公立: 105_000, 私立: 1_006_000 },
-  中学校: { 公立: 170_000, 私立: 1_069_000 },
-  高校:   { 公立: 309_000, 私立: 750_000, 進学しない: 0 },
-};
-// 国公立: e-Gov「国立大学等の授業料その他の費用に関する省令」の国立大学標準額。
-// 出典: https://laws.e-gov.go.jp/law/416M60000080016
-// 私立: JASSO「学生生活調査」の学費区分を参考にした授業料＋施設設備費相当の目安。
-// 出典: https://www.jasso.go.jp/statistics/gakusei_chosa/index.html
-const UNIV_PER_YEAR: Record<UniversityType, number> = {
-  国公立: 540_000,
-  私立文系: 960_000,
-  私立理系: 1_315_000,
-  進学しない: 0,
-};
-// 大学院も国公立は国立大学等の授業料標準額 535,800円/年。
-// 私立はJASSO「学生生活調査」の大学院学費区分を参考にした目安。
-const GRAD_PER_YEAR: Record<GraduateType, number> = {
-  進学しない: 0,
-  国公立修士: 540_000,
-  私立修士: 900_000,
-  国公立博士: 540_000,
-  私立博士: 900_000,
-};
-const GRAD_DURATION: Record<GraduateType, number> = {
-  進学しない: 0,
-  国公立修士: 2,
-  私立修士: 2,
-  国公立博士: 5,
-  私立博士: 5,
-};
-const ENTRANCE_FEE: {
-  小学校: Record<SchoolType, number>;
-  中学校: Record<SchoolType, number>;
-  高校: Record<HighSchoolType, number>;
-  大学: Record<UniversityType, number>;
-  大学院: Record<GraduateType, number>;
-} = {
-  小学校: { 公立: 0, 私立: 300_000 },
-  中学校: { 公立: 0, 私立: 250_000 },
-  高校:   { 公立: 60_000, 私立: 200_000, 進学しない: 0 },
-  // 国立大学入学料 282,000円（e-Gov掲載の文部科学省令標準額）／私立大学入学料平均の目安。
-  大学:   { 国公立: 282_000, 私立文系: 226_000, 私立理系: 251_000, 進学しない: 0 },
-  大学院: {
-    進学しない: 0,
-    国公立修士: 282_000,
-    私立修士: 230_000,
-    国公立博士: 282_000,
-    私立博士: 230_000,
-  },
-};
-const CRAM_PER_YEAR = {
-  // 文部科学省「子供の学習費調査」令和5年度の「学習塾費」を
-  // 参考にした「受験を意識した講習コース」相当の年額目安。
-  // 協会集計や主要塾公開資料をもとに中間値を採用。
-  小学校低学年: 200_000, // 小1〜小3（週1〜2コマ程度）
-  小学校高学年: 400_000, // 小4〜小6（中学受験を問わずの平均）
-  中学校:      450_000, // 高校受験・定期試験対策
-  高校:        550_000, // 大学受験講習
-};
 
 const CHILD_LIVING_STAGES: Array<{
   key: ChildLivingStage;
@@ -204,19 +34,6 @@ const CHILD_LIVING_STAGES: Array<{
   { key: "高校生", label: "高校生", ageRange: "15〜17歳" },
   { key: "大学生", label: "大学生", ageRange: "18〜21歳" },
 ];
-
-// 総務省「家計調査」（二人以上の世帯・子供のいる世帯の費目別支出）を参考に、
-// 食費・衣類・日用品・通信・医療・おこづかい等を子供1人あたりに按分した月額目安。
-// 教育費・住居費は別枠で計上するため、ここでは純粋に「子供本人の生活費」のみ。
-// 大学生は自宅通学を想定（一人暮らしの家賃は『住居費』に加算）。
-// 出典: https://www.stat.go.jp/data/kakei/
-const DEFAULT_CHILD_LIVING_COSTS: Record<ChildLivingStage, number> = {
-  未就学: 30_000,
-  小学生: 40_000,
-  中学生: 50_000,
-  高校生: 60_000,
-  大学生: 90_000,
-};
 
 const LESSON_TYPES: LessonType[] = [
   "英会話",
@@ -296,112 +113,14 @@ const DEFAULT_CHILD = (id: string, name: string, birthAtParentAge: number): Chil
   lessons: [],
 });
 
-const DEFAULT_SETTINGS: FireSettings = {
-  currentAge: 30,
-  retireAge: 60,
-  lifeAge: 95,
-  currentAssets: 1_000_000,
-  annualIncome: 4_000_000,
-  applyAnnualIncomeGrowth: false,
-  annualIncomeGrowthRate: 1.0,
-  monthlyLiving: 90_000,
-  housingType: "賃貸",
-  monthlyHousing: 75_000,
-  housingEndAge: 60,
-  monthlyHousingMaintenance: 20_000,
-  monthlyLivingRetired: 90_000,
-  monthlyHousingRetired: 75_000,
-  sideIncomeAnnual: 0,
-  applySideIncomeGrowth: false,
-  sideIncomeGrowthRate: 0.0,
-  sideIncomeUntilAge: 70,
-  retirementBonus: 0,
-  otherAnnual: 240_000,
-  otherAnnualRetired: 240_000,
-  children: [],
-  withdrawalMode: "expense",
-  withdrawalPercent: 4.0,
-  retirementExpenseTiming: "self",
-  returnRate: 4.0,
-  inflationRate: 1.0,
-  pensionAnnual: 847_296,
-  pensionWorkStartAge: 22,
-  pensionKokuminMonthly: 68_000,
-  pensionKouseiMonthly: 32_000,
-  hasKousei: true,
-  pensionStartAge: 65,
-  retireReturnRate: 3.0,
-  spouse: {
-    enabled: false,
-    name: "配偶者",
-    marryAtSelfAge: 30,
-    ageAtMarry: 30,
-    annualIncome: 4_000_000,
-    applyAnnualIncomeGrowth: false,
-    annualIncomeGrowthRate: 1.0,
-    retireAge: 60,
-    pensionAnnual: 847_296,
-    pensionStartAge: 65,
-    hasKousei: true,
-    workStartAge: 22,
-  },
-};
-
 // =============================================================================
-// プリセット（初見ユーザー向けのライフプランテンプレート）
+// 年金見込額の概算
 // =============================================================================
 
-/** 国民年金の満額（令和8年度の老齢基礎年金満額：月70,608円 × 12 = 847,296円/年、40年加入） */
-const KOKUMIN_NENKIN_FULL = 847_296;
 /** 厚生年金の報酬比例部分の保険料乘率（令和以降、5.481/1000を適用）。 */
 const KOUSEI_NENKIN_RATE = 5.481 / 1000;
 /** 厚生年金の平均標準報酬月額の上限（65万円）。 */
 const KOUSEI_NENKIN_MAX_MONTHLY = 650_000;
-
-/**
- * 退職所得に対する所得税・住民税・復興特別所得税の概算（円単位）。
- * 退職所得控除（勤続20年以下: 40万×年数（最低80万）／20年超: 800万+70万×(年数-20)）
- * を差し引いた額の1/2に累進税率（住民税10%・復興2.1%）を適用。
- */
-function retirementIncomeTax(bonus: number, yearsWorked: number): number {
-  if (bonus <= 0) return 0;
-  const years = Math.max(1, Math.floor(yearsWorked));
-  const deduction =
-    years <= 20
-      ? Math.max(800_000, 400_000 * years)
-      : 8_000_000 + 700_000 * (years - 20);
-  const taxableBase = Math.max(0, (bonus - deduction) * 0.5);
-  let incomeTax = 0;
-  if (taxableBase <= 1_950_000) incomeTax = taxableBase * 0.05;
-  else if (taxableBase <= 3_300_000) incomeTax = taxableBase * 0.10 - 97_500;
-  else if (taxableBase <= 6_950_000) incomeTax = taxableBase * 0.20 - 427_500;
-  else if (taxableBase <= 9_000_000) incomeTax = taxableBase * 0.23 - 636_000;
-  else if (taxableBase <= 18_000_000) incomeTax = taxableBase * 0.33 - 1_536_000;
-  else if (taxableBase <= 40_000_000) incomeTax = taxableBase * 0.40 - 2_796_000;
-  else incomeTax = taxableBase * 0.45 - 4_796_000;
-  incomeTax = Math.max(0, incomeTax);
-  const reconstructionTax = incomeTax * 0.021;
-  const residentTax = taxableBase * 0.10;
-  return Math.round(incomeTax + reconstructionTax + residentTax);
-}
-
-function retirementBonusAfterTax(bonus: number, yearsWorked: number): number {
-  return Math.max(0, bonus - retirementIncomeTax(bonus, yearsWorked));
-}
-
-/**
- * 期中平均（半年コンベンション）で運用益を計上する。
- * 年初資産＋当年キャッシュフローの半分を当年平均運用残高とみなす。
- * 平均残高が負（既に枯渇）の場合は運用益0。
- */
-function midYearInvestmentGain(
-  startAssets: number,
-  netCashflow: number,
-  rate: number,
-): number {
-  const avg = startAssets + netCashflow * 0.5;
-  return avg > 0 ? avg * rate : 0;
-}
 
 /**
  * 手取り年収から額面年収を逆算する係数。年収帯で社会保険料・所得税・住民税の負担率が変わるため、
@@ -470,88 +189,6 @@ function formatCompactJPY(amount: number): string {
     return `${sign}${man < 1000 ? man.toFixed(1).replace(/\.0$/, "") : Math.round(man)}万`;
   }
   return `${sign}${abs}`;
-}
-
-function growthFactor(enabled: boolean, ratePercent: number, years: number): number {
-  if (!enabled) return 1;
-  return Math.pow(1 + clampNumber(ratePercent) / 100, Math.max(0, years));
-}
-
-function childLivingStage(childAge: number): ChildLivingStage | null {
-  if (childAge >= 0 && childAge <= 5) return "未就学";
-  if (childAge >= 6 && childAge <= 11) return "小学生";
-  if (childAge >= 12 && childAge <= 14) return "中学生";
-  if (childAge >= 15 && childAge <= 17) return "高校生";
-  if (childAge >= 18 && childAge <= 21) return "大学生";
-  return null;
-}
-
-function childLivingYearlyCost(child: Child, childAge: number): number {
-  const stage = childLivingStage(childAge);
-  if (!stage) return 0;
-  return clampNumber(child.livingCosts?.[stage] ?? DEFAULT_CHILD_LIVING_COSTS[stage]) * 12;
-}
-
-function childLessonsYearlyCost(
-  child: Child,
-  childAge: number,
-): { total: number; labels: string[] } {
-  let total = 0;
-  const labels: string[] = [];
-  for (const lesson of child.lessons ?? []) {
-    const startAge = Math.floor(clampNumber(lesson.startAge, 0));
-    const endAge = Math.floor(clampNumber(lesson.endAge, startAge));
-    if (childAge < startAge || childAge > endAge) continue;
-    const yearly = Math.max(0, clampNumber(lesson.monthlyCost)) * 12;
-    if (yearly <= 0) continue;
-    total += yearly;
-    labels.push(lesson.name || lesson.type);
-  }
-  return { total, labels };
-}
-
-function childYearlyCost(
-  child: Child,
-  childAge: number,
-): { tuition: number; cram: number; entrance: number; stage: string } {
-  let tuition = 0;
-  let cram = 0;
-  let entrance = 0;
-  let stage = "";
-
-  if (childAge >= 6 && childAge <= 11) {
-    stage = "小学校";
-    tuition = TUITION_PER_YEAR.小学校[child.elementary];
-    if (childAge === 6) entrance = ENTRANCE_FEE.小学校[child.elementary];
-    if (childAge <= 8 && child.cramStages.小学校低学年)
-      cram = CRAM_PER_YEAR.小学校低学年;
-    if (childAge >= 9 && child.cramStages.小学校高学年)
-      cram = CRAM_PER_YEAR.小学校高学年;
-  } else if (childAge >= 12 && childAge <= 14) {
-    stage = "中学校";
-    tuition = TUITION_PER_YEAR.中学校[child.juniorHigh];
-    if (childAge === 12) entrance = ENTRANCE_FEE.中学校[child.juniorHigh];
-    if (child.cramStages.中学校) cram = CRAM_PER_YEAR.中学校;
-  } else if (childAge >= 15 && childAge <= 17 && child.highSchool !== "進学しない") {
-    stage = "高校";
-    tuition = TUITION_PER_YEAR.高校[child.highSchool];
-    if (childAge === 15) entrance = ENTRANCE_FEE.高校[child.highSchool];
-    if (child.cramStages.高校) cram = CRAM_PER_YEAR.高校;
-  } else if (childAge >= 18 && childAge <= 21 && child.university !== "進学しない") {
-    stage = "大学";
-    tuition = UNIV_PER_YEAR[child.university];
-    if (childAge === 18) entrance = ENTRANCE_FEE.大学[child.university];
-  } else if (
-    child.graduate !== "進学しない" &&
-    childAge >= 22 &&
-    childAge < 22 + GRAD_DURATION[child.graduate]
-  ) {
-    stage = child.graduate.includes("博士") ? "大学院(博士)" : "大学院(修士)";
-    tuition = GRAD_PER_YEAR[child.graduate];
-    if (childAge === 22) entrance = ENTRANCE_FEE.大学院[child.graduate];
-  }
-
-  return { tuition, cram, entrance, stage };
 }
 
 // =============================================================================
@@ -644,441 +281,9 @@ function saveSettings(s: FireSettings): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
 }
 
-interface YearRow {
-  age: number;
-  phase: "accumulation" | "retirement";
-  income: number;
-  expense: number;
-  livingCost: number;
-  housingCost: number;
-  childEducationCost: number;
-  childLivingCost: number;
-  childLessonCost: number;
-  childrenCost: number;
-  otherCost: number;
-  childrenDetail: string;
-  pension: number;
-  netCashflow: number;
-  investmentGain: number;
-  endAssets: number;
-}
-
-interface SimulationResult {
-  rows: YearRow[];
-  fireAge: number | null;
-  /** FIRE達成年時点での資産値（グラフ上の黄色点線とFIRE軸の交点になる）。未達成ならnull。 */
-  fireThresholdAssets: number | null;
-  assetsAtRetirement: number;
-  requiredAssetsAtRetirement: number;
-  depletionAge: number | null;
-  lastsToLifeAge: boolean;
-  peakAssets: number;
-}
-
-function clampNumber(v: number, fallback = 0): number {
-  if (!Number.isFinite(v) || Number.isNaN(v)) return fallback;
-  return v;
-}
-
-function simulate(s: FireSettings): SimulationResult {
-  const rows: YearRow[] = [];
-  const currentAge = Math.max(0, Math.floor(s.currentAge));
-  const retireAge = Math.max(currentAge, Math.floor(s.retireAge));
-  const lifeAge = Math.max(retireAge, Math.floor(s.lifeAge));
-  const r = clampNumber(s.returnRate) / 100;
-  const rRet = clampNumber(s.retireReturnRate) / 100;
-  const inf = clampNumber(s.inflationRate) / 100;
-
-  let assets = clampNumber(s.currentAssets);
-  const income = clampNumber(s.annualIncome);
-  const retirementBonus = Math.max(0, clampNumber(s.retirementBonus));
-  const pension = clampNumber(s.pensionAnnual);
-  const pensionStartAge = Math.floor(clampNumber(s.pensionStartAge, 65));
-
-  // ===== \u914d\u5076\u8005 =====
-  const sp = s.spouse;
-  const spouseEnabled = !!sp?.enabled;
-  const spouseMarryAtSelfAge = spouseEnabled
-    ? Math.max(currentAge, Math.floor(clampNumber(sp.marryAtSelfAge, currentAge)))
-    : Infinity;
-  const spouseAgeAtMarry = spouseEnabled
-    ? Math.floor(clampNumber(sp.ageAtMarry, 30))
-    : 0;
-  const spouseRetireAge = spouseEnabled
-    ? Math.floor(clampNumber(sp.retireAge, 60))
-    : 0;
-  const spousePension = spouseEnabled
-    ? clampNumber(sp.pensionAnnual)
-    : 0;
-  const spousePensionStartAge = spouseEnabled
-    ? Math.floor(clampNumber(sp.pensionStartAge, 65))
-    : 0;
-  const spouseIncome = spouseEnabled ? clampNumber(sp.annualIncome) : 0;
-  const spouseRetireSelfAge = spouseEnabled
-    ? spouseMarryAtSelfAge + Math.max(0, spouseRetireAge - spouseAgeAtMarry)
-    : retireAge;
-  const retirementExpenseStartAge =
-    s.retirementExpenseTiming === "allRetired" && spouseEnabled
-      ? Math.max(retireAge, spouseRetireSelfAge)
-      : retireAge;
-
-  const baseLiving = clampNumber(s.monthlyLiving) * 12;
-  const baseHousing = clampNumber(s.monthlyHousing) * 12;
-  const baseHousingMaintenance = clampNumber(s.monthlyHousingMaintenance) * 12;
-  const baseLivingRetired = clampNumber(s.monthlyLivingRetired) * 12;
-  const baseHousingRetired = clampNumber(s.monthlyHousingRetired) * 12;
-  const baseOther = clampNumber(s.otherAnnual);
-  const baseOtherRetired = clampNumber(s.otherAnnualRetired);
-  const sideIncomeAnnual = clampNumber(s.sideIncomeAnnual);
-  const sideIncomeUntilAge = Math.floor(clampNumber(s.sideIncomeUntilAge, lifeAge));
-  const withdrawalRate = clampNumber(s.withdrawalPercent) / 100;
-  const housingType = s.housingType ?? "賃貸";
-  // 賃貸の家賃は常に名目固定（インフレ非適用）。持ち家は従来どおりインフレ反映。
-  const applyHousingInflation = housingType === "持ち家";
-  const housingEndAge =
-    housingType === "持ち家"
-      ? Math.floor(clampNumber(s.housingEndAge, 200))
-      : lifeAge;
-
-  // 持ち家はリタイア後の住居費は維持費のみ。賃貸は入力されたリタイア後の家賃。
-  const baseHousingRetiredEffective =
-    housingType === "持ち家" ? baseHousingMaintenance : baseHousingRetired;
-  const retireExpenseTodayValue = baseLivingRetired + baseHousingRetiredEffective + baseOtherRetired;
-  // リタイア時点の必要資産は、グラフの目安線とリタイア時予測資産の比較に使う。
-  // FIRE達成年齢は希望リタイア年齢に引きずられないよう、各年時点の必要資産で判定する。
-  const yearsToRetireForCalc = Math.max(0, retirementExpenseStartAge - currentAge);
-  const requiredAssetsAtRetirementTarget =
-    retireExpenseTodayValue * Math.pow(1 + inf, yearsToRetireForCalc) * 25;
-
-  const projectedFireAge = (() => {
-    let projectedAssets = assets;
-
-    const childTotalCostAtAge = (age: number, inflFactor: number) => {
-      let total = 0;
-      for (const child of s.children) {
-        const childAge = age - child.birthAtParentAge;
-        if (childAge < 0) continue;
-        const cost = childYearlyCost(child, childAge);
-        const lessons = childLessonsYearlyCost(child, childAge);
-        total +=
-          (cost.tuition +
-            cost.cram +
-            cost.entrance +
-            childLivingYearlyCost(child, childAge) +
-            lessons.total) *
-          inflFactor;
-      }
-      return total;
-    };
-
-    const spouseCashflowAtAge = (age: number, yearsFromNow: number) => {
-      let spouseYearIncome = 0;
-      let spouseYearPension = 0;
-
-      if (spouseEnabled && age >= spouseMarryAtSelfAge) {
-        const spouseAge = spouseAgeAtMarry + (age - spouseMarryAtSelfAge);
-        if (spouseAge < spouseRetireAge) {
-          spouseYearIncome += spouseIncome * growthFactor(
-            sp.applyAnnualIncomeGrowth,
-            sp.annualIncomeGrowthRate,
-            yearsFromNow,
-          );
-        }
-        if (spouseAge >= spousePensionStartAge) {
-          spouseYearPension += spousePension;
-        }
-      }
-
-      return { spouseYearIncome, spouseYearPension };
-    };
-
-    const sideIncomeAtAge = (age: number, yearsFromNow: number) =>
-      sideIncomeAnnual > 0 && age <= sideIncomeUntilAge
-        ? sideIncomeAnnual * growthFactor(
-          s.applySideIncomeGrowth,
-          s.sideIncomeGrowthRate,
-          yearsFromNow,
-        )
-        : 0;
-
-    const assetsLastAfterFire = (fireStartAge: number, startingAssets: number) => {
-      let retirementAssets = startingAssets;
-      const candidateRetirementExpenseStartAge =
-        s.retirementExpenseTiming === "allRetired" && spouseEnabled
-          ? Math.max(fireStartAge, spouseRetireSelfAge)
-          : fireStartAge;
-
-      for (let age = fireStartAge; age <= lifeAge; age++) {
-        const yearsFromNow = age - currentAge;
-        const inflFactor = Math.pow(1 + inf, yearsFromNow);
-        const usesRetiredExpense = age >= candidateRetirementExpenseStartAge;
-        const spouseCashflow = spouseCashflowAtAge(age, yearsFromNow);
-        const yearSide = sideIncomeAtAge(age, yearsFromNow);
-        let yearIncome = yearSide + spouseCashflow.spouseYearIncome;
-        let yearPension =
-          (age >= pensionStartAge ? pension : 0) + spouseCashflow.spouseYearPension;
-        const living =
-          (usesRetiredExpense ? baseLivingRetired : baseLiving) * inflFactor;
-        const housing = (() => {
-          if (housingType === "持ち家") {
-            if (usesRetiredExpense) return baseHousingMaintenance * inflFactor;
-            return age <= housingEndAge
-              ? baseHousing * inflFactor
-              : baseHousingMaintenance * inflFactor;
-          }
-          return usesRetiredExpense ? baseHousingRetired : baseHousing;
-        })();
-        const other = (usesRetiredExpense ? baseOtherRetired : baseOther) * inflFactor;
-        const childrenCost = childTotalCostAtAge(age, inflFactor);
-        let yearExpense = living + housing + other + childrenCost;
-
-        if (usesRetiredExpense && s.withdrawalMode === "percent") {
-          const targetSpend = Math.max(0, retirementAssets * withdrawalRate);
-          const offset = yearSide + yearPension;
-          const withdrawalAmount = Math.max(0, targetSpend - offset);
-          yearExpense = withdrawalAmount + childrenCost;
-          yearIncome = 0;
-          yearPension = 0;
-        }
-
-        const netCashflow = yearIncome + yearPension - yearExpense;
-        const investmentGain = midYearInvestmentGain(retirementAssets, netCashflow, rRet);
-        retirementAssets = retirementAssets + netCashflow + investmentGain;
-
-        if (retirementAssets <= 0) return false;
-      }
-
-      return retirementAssets > 0;
-    };
-
-    for (let age = currentAge; age < retireAge; age++) {
-      if (assetsLastAfterFire(age, projectedAssets)) {
-        return age;
-      }
-
-      const yearsFromNow = age - currentAge;
-      const inflFactor = Math.pow(1 + inf, yearsFromNow);
-
-      let projectedIncome = income * growthFactor(
-        s.applyAnnualIncomeGrowth,
-        s.annualIncomeGrowthRate,
-        yearsFromNow,
-      );
-      const spouseCashflow = spouseCashflowAtAge(age, yearsFromNow);
-      projectedIncome += spouseCashflow.spouseYearIncome;
-      const projectedChildrenCost = childTotalCostAtAge(age, inflFactor);
-
-      const projectedLiving = baseLiving * inflFactor;
-      const projectedHousing =
-        age <= housingEndAge
-          ? baseHousing * (applyHousingInflation ? inflFactor : 1)
-          : (housingType === "持ち家" ? baseHousingMaintenance * inflFactor : 0);
-      const projectedOther = baseOther * inflFactor;
-      const projectedNetCashflow =
-        projectedIncome -
-        (projectedLiving + projectedHousing + projectedOther + projectedChildrenCost);
-      const projectedInvestmentGain = midYearInvestmentGain(
-        projectedAssets,
-        projectedNetCashflow,
-        r,
-      );
-      projectedAssets = projectedAssets + projectedNetCashflow + projectedInvestmentGain;
-
-    }
-
-    return null;
-  })();
-
-  const fireAge: number | null = projectedFireAge;
-  let depletionAge: number | null = null;
-  let assetsAtRetirement = assets;
-  let requiredAssetsAtRetirement = requiredAssetsAtRetirementTarget;
-  let peakAssets = assets;
-
-  for (let age = currentAge; age <= lifeAge; age++) {
-    const phase: "accumulation" | "retirement" =
-      age < retireAge ? "accumulation" : "retirement";
-
-    const yearsFromNow = age - currentAge;
-    const inflFactor = Math.pow(1 + inf, yearsFromNow);
-    const usesRetiredExpense = age >= retirementExpenseStartAge;
-
-    let yearIncome = 0;
-    let yearPension = 0;
-
-    if (phase === "accumulation") {
-      yearIncome = income * growthFactor(
-        s.applyAnnualIncomeGrowth,
-        s.annualIncomeGrowthRate,
-        yearsFromNow,
-      );
-    } else if (age >= pensionStartAge) {
-      yearPension = pension;
-    }
-
-    // 退職金はリタイア年齢で一度だけ計上（任意）。入力は额面前提で、退職所得控除と累進税を適用した手取りを計上する。
-    let yearRetirementBonus = 0;
-    if (age === retireAge && retirementBonus > 0) {
-      const yearsWorked = Math.max(1, retireAge - Math.floor(clampNumber(s.pensionWorkStartAge, 22)));
-      yearRetirementBonus = retirementBonusAfterTax(retirementBonus, yearsWorked);
-      yearIncome += yearRetirementBonus;
-    }
-
-    // サイドFIRE: リタイア後の継続収入（必要に応じて個別上昇率を適用）
-    let yearSideIncome = 0;
-    if (
-      phase === "retirement" &&
-      sideIncomeAnnual > 0 &&
-      age <= sideIncomeUntilAge
-    ) {
-      yearSideIncome = sideIncomeAnnual * growthFactor(
-        s.applySideIncomeGrowth,
-        s.sideIncomeGrowthRate,
-        yearsFromNow,
-      );
-      yearIncome += yearSideIncome;
-    }
-
-    // 配偶者の収入・年金（結婚成立後のみ反映）
-    if (spouseEnabled && age >= spouseMarryAtSelfAge) {
-      const spouseAge =
-        spouseAgeAtMarry + (age - spouseMarryAtSelfAge);
-      if (spouseAge < spouseRetireAge) {
-        yearIncome += spouseIncome * growthFactor(
-          sp.applyAnnualIncomeGrowth,
-          sp.annualIncomeGrowthRate,
-          yearsFromNow,
-        );
-      }
-      if (spouseAge >= spousePensionStartAge) {
-        yearPension += spousePension;
-      }
-    }
-
-    const living =
-      (usesRetiredExpense ? baseLivingRetired : baseLiving) * inflFactor;
-    const housing = (() => {
-      if (housingType === "持ち家") {
-        if (usesRetiredExpense) return baseHousingMaintenance * inflFactor;
-        return age <= housingEndAge
-          ? baseHousing * inflFactor
-          : baseHousingMaintenance * inflFactor;
-      }
-      return usesRetiredExpense ? baseHousingRetired : baseHousing;
-    })();
-    const other = (usesRetiredExpense ? baseOtherRetired : baseOther) * inflFactor;
-
-    let childrenCost = 0;
-    let childEducationCost = 0;
-    let childLivingCost = 0;
-    let childLessonCost = 0;
-    const detailParts: string[] = [];
-    for (const child of s.children) {
-      const childAge = age - child.birthAtParentAge;
-      if (childAge < 0) continue;
-      const cost = childYearlyCost(child, childAge);
-      const lessons = childLessonsYearlyCost(child, childAge);
-      const yearlyEducation = (cost.tuition + cost.cram + cost.entrance) * inflFactor;
-      const yearlyChildLiving = childLivingYearlyCost(child, childAge) * inflFactor;
-      const yearlyLessons = lessons.total * inflFactor;
-      const yearly = yearlyEducation + yearlyChildLiving + yearlyLessons;
-      if (yearly > 0) {
-        childEducationCost += yearlyEducation;
-        childLivingCost += yearlyChildLiving;
-        childLessonCost += yearlyLessons;
-        childrenCost += yearly;
-        const tags: string[] = [];
-        if (cost.stage) tags.push(cost.stage);
-        if (cost.cram > 0) tags.push("塾");
-        if (cost.entrance > 0) tags.push("入学金");
-        if (yearlyChildLiving > 0) tags.push("生活費");
-        if (lessons.labels.length > 0) tags.push(...lessons.labels);
-        detailParts.push(
-          `${child.name || "子"}(${childAge}歳:${tags.join("/")})`,
-        );
-      }
-    }
-
-    let yearExpense = living + housing + other + childrenCost;
-    let withdrawalAmount = 0;
-    if (phase === "retirement" && usesRetiredExpense && s.withdrawalMode === "percent") {
-      // 資産の ○% を生活費・住居費・その他の取り崩し目標額とし、
-      // 年金・サイド収入で補える分は取り崩しを減らす（4%ルールの快適スピンダウン考え方）。
-      // 退職金は一時金なので取り崩し相殺には含めず、そのまま資産に加算される。
-      const targetSpend = Math.max(0, assets * withdrawalRate);
-      const offset = yearSideIncome + yearPension;
-      withdrawalAmount = Math.max(0, targetSpend - offset);
-      yearExpense = withdrawalAmount + childrenCost;
-      // 相殺に使った収入は資産に辻さず、取り崩しをその分減らした扱いにする。
-      yearIncome = yearRetirementBonus;
-      yearPension = 0;
-    }
-
-    const netCashflow = yearIncome + yearPension - yearExpense;
-    const rate = phase === "accumulation" ? r : rRet;
-    const investmentGain = midYearInvestmentGain(assets, netCashflow, rate);
-    const endAssets = assets + netCashflow + investmentGain;
-
-    rows.push({
-      age,
-      phase,
-      income: yearIncome,
-      expense: yearExpense,
-      livingCost:
-        phase === "retirement" && usesRetiredExpense && s.withdrawalMode === "percent"
-          ? withdrawalAmount
-          : living,
-      housingCost:
-        phase === "retirement" && usesRetiredExpense && s.withdrawalMode === "percent" ? 0 : housing,
-      childEducationCost,
-      childLivingCost,
-      childLessonCost,
-      childrenCost,
-      otherCost:
-        phase === "retirement" && usesRetiredExpense && s.withdrawalMode === "percent" ? 0 : other,
-      childrenDetail: detailParts.join(" / "),
-      pension: yearPension,
-      netCashflow,
-      investmentGain,
-      endAssets,
-    });
-
-    if (age === retireAge - 1) {
-      assetsAtRetirement = endAssets;
-      requiredAssetsAtRetirement = requiredAssetsAtRetirementTarget;
-    }
-
-    if (depletionAge === null && endAssets <= 0 && phase === "retirement") {
-      depletionAge = age;
-    }
-
-    if (endAssets > peakAssets) peakAssets = endAssets;
-
-    assets = endAssets;
-  }
-
-  const lastRow = rows[rows.length - 1];
-  const lastsToLifeAge = !!lastRow && lastRow.endAssets > 0;
-  const fireThresholdAssets =
-    fireAge !== null
-      ? rows[fireAge - currentAge]?.endAssets ?? null
-      : null;
-
-  return {
-    rows,
-    fireAge,
-    fireThresholdAssets,
-    assetsAtRetirement,
-    requiredAssetsAtRetirement,
-    depletionAge,
-    lastsToLifeAge,
-    peakAssets,
-  };
-}
-
-// =============================================================================
-// URL Share (設定をURLハッシュに埋め込む)
-// =============================================================================
+const EXAMPLE_ROWS = simulate(DEFAULT_SETTINGS).rows.filter(({ age }) =>
+  [DEFAULT_SETTINGS.currentAge, DEFAULT_SETTINGS.retireAge, DEFAULT_SETTINGS.pensionStartAge].includes(age),
+);
 
 function encodeSettingsToHash(s: FireSettings): string {
   const json = JSON.stringify(s);
@@ -1176,6 +381,7 @@ export default function ForecastPage() {
     const fireSettings: FireSettings = {
       ...appliedSettings,
       retireAge: result.fireAge,
+      retirementBonus: 0, // 前倒し判定と同じく、希望年齢での退職金は含めない
     };
     return { settings: fireSettings, result: simulate(fireSettings) };
   }, [appliedSettings, result]);
@@ -1192,6 +398,10 @@ export default function ForecastPage() {
   }
 
   function applyChanges() {
+    if (appliedSettings === settings) {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setAppliedSettings(settings);
     // 計算後、結果（資産結果・資産推移）までスクロールするよう予約
     pendingScrollRef.current = true;
@@ -1215,7 +425,6 @@ export default function ForecastPage() {
       }
     }
     setSettings(DEFAULT_SETTINGS);
-    // appliedSettings は null に戻して、グラフはプレビュー（サンプル）状態へ
     setAppliedSettings(null);
     setShareCopied(false);
     setShareUrl(null);
@@ -1284,14 +493,8 @@ export default function ForecastPage() {
   const spouseStartSelfAgeForSettings = settings.spouse.enabled
     ? Math.max(settings.currentAge, settings.spouse.marryAtSelfAge)
     : settings.retireAge;
-  const spouseRetireSelfAgeForSettings = settings.spouse.enabled
-    ? spouseStartSelfAgeForSettings +
-      Math.max(0, settings.spouse.retireAge - settings.spouse.ageAtMarry)
-    : settings.retireAge;
-  const retirementExpenseStartAgeForSettings =
-    settings.retirementExpenseTiming === "allRetired" && settings.spouse.enabled
-      ? Math.max(settings.retireAge, spouseRetireSelfAgeForSettings)
-      : settings.retireAge;
+  const retirementExpenseStartAgeForSettings = retiredBudgetStartAge(settings);
+  const retiredMonthlyHousing = monthlyHousingAtAge(settings, retirementExpenseStartAgeForSettings, true);
   const spouseAgeAtRetirementExpenseStart = settings.spouse.enabled
     ? settings.spouse.ageAtMarry +
       Math.max(0, retirementExpenseStartAgeForSettings - spouseStartSelfAgeForSettings)
@@ -1304,6 +507,12 @@ export default function ForecastPage() {
 
   return (
     <div className="space-y-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+        "@context": "https://schema.org", "@type": "WebApplication",
+        name: SITE_NAME, description: SITE_DESCRIPTION, url: absoluteUrl("/"),
+        applicationCategory: "FinanceApplication", operatingSystem: "Web", inLanguage: "ja",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "JPY" },
+      }) }} />
       {shareUrl && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 px-4 py-6 no-print"
@@ -1318,7 +527,7 @@ export default function ForecastPage() {
                   URLで保存
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                  現在の入力内容をこのURLに保存しました。
+                  このURLに入力した金額・家族の表示名を含む設定が入っています。暗号化はされず、URLを知る人は内容を復元できます。公開の場には貼らないでください。
                 </p>
               </div>
               <button
@@ -1354,14 +563,42 @@ export default function ForecastPage() {
         </div>
       )}
 
-      {/* Header：何のページかを端的に伝えるミニマルな見出し */}
       <header className="border-b border-zinc-200 pb-4">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">
           FIRE・老後資金シミュレーター
         </h1>
         <p className="mt-1.5 text-sm text-zinc-500 leading-relaxed max-w-2xl">
-          収入・生活費・教育費・住居費を入力すると、将来の資産推移と必要資金の目安を試算できます。
+          仕事を辞めてから年金を受け取るまで、資産はいくら残るでしょうか。手取り収入・家賃・教育費を年ごとに重ね、赤字になる年と、その時点の資産残高を確認できます。
         </p>
+        <div className="no-print mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
+          <button type="button" onClick={applyChanges} disabled={!inputsValid || !hydrated}
+            className="rounded-lg bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-800 disabled:bg-zinc-400">
+            現在の入力で試算する
+          </button>
+          <Link href="/guide/hitsuyou-shikin#pension-bridge" className="underline underline-offset-2">年金までのつなぎ資金だけ計算</Link>
+          <Link href="/guide/kakei-minaoshi#fixed-cost-case" className="underline underline-offset-2">月5,000円で残高はどう変わる？</Link>
+          <Link href="/how-to-use" className="underline underline-offset-2">入力方法・計算の根拠</Link>
+        </div>
+        <noscript><p className="mt-3 text-sm">条件を変えて試算するにはJavaScriptが必要です。以下の計算例とガイドはそのまま読めます。</p></noscript>
+        <details open className="mt-4 max-w-3xl rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium">入力前に見る：単身・賃貸の計算例</summary>
+          <p className="mt-3 leading-relaxed text-zinc-700">
+            30歳・資産100万円・手取り年400万円、生活費は月9万円、家賃は月7.5万円、その他は年24万円。
+            60歳で退職し65歳から年金を受給する初期設定の例です。支出のインフレ率は年1%（家賃は固定）、
+            利回りは退職前4%・退職後3%と仮定しました。ご自身の入力とは連動しません。
+          </p>
+          <table className="mt-3 w-full text-right text-xs tabular-nums sm:text-sm">
+            <caption className="mb-1 text-left text-zinc-600">主な年の明細（万円、四捨五入）</caption>
+            <thead><tr><th scope="col" className="text-left">年齢</th><th scope="col">収入・年金</th><th scope="col">支出</th><th scope="col">年末資産</th></tr></thead>
+            <tbody>{EXAMPLE_ROWS.map((row) => (
+              <tr key={row.age} className="border-t border-zinc-100">
+                <th scope="row" className="py-2 text-left">{row.age}歳</th>
+                {[row.income + row.pension, row.expense, row.endAssets].map((n, i) => <td key={i}>{Math.round(n / 10_000).toLocaleString("ja-JP")}</td>)}
+              </tr>
+            ))}</tbody>
+          </table>
+          <p className="mt-2 text-zinc-700">退職の年は給与が止まり、年金開始の年は収入が戻ります。年末資産にはその年の運用損益も含みます。</p>
+        </details>
       </header>
 
       {!inputsValid && (
@@ -1494,15 +731,7 @@ export default function ForecastPage() {
               scale={10000}
               step={10}
               onChange={(v) => update("pensionAnnual", v)}
-              hint={(() => {
-                const estMan = Math.round(companyPensionEst.totalAnnual / 10000);
-                const insuredYears = Math.floor(companyPensionEst.insuredMonths / 12);
-                return [
-                  `※ デフォルトは国民年金（老齢基礎年金）満額 月70,608円（年847,296円）です。`,
-                  `※ 厚生年金に加入していた場合は下のチェックで概算を上乗せできます。`,
-                  `出典：日本年金機構「令和8年度の年金額」（令和8年4月分から適用）。`,
-                ].join("\n");
-              })()}
+              hint="初期値は令和8年度の老齢基礎年金満額の例（月70,608円 × 12）。ご自身の見込額に置き換えてください。厚生年金を含む概算を使うときは、下の反映ボタンを押します。"
             />
             <NumberField
               label="年金開始年齢"
@@ -1902,38 +1131,38 @@ export default function ForecastPage() {
             <li>
               小中高の学費：
               <a
-                href="https://www.mext.go.jp/b_menu/toukei/chousa03/gakushuuhi/kekka/k_detail/mext_00002.html"
+                href={SCHOOL_COST_SOURCE}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
               >
                 文部科学省「令和5年度 子供の学習費調査」
               </a>
-              （学校教育費＋学校給食費。塾・習い事は別入力）
+              訂正版。学校教育費と給食費の学年平均から入学金相当を入学年へ振り替えています。塾・習い事は別枠です。
             </li>
             <li>
               国公立大学・大学院：
               <a
-                href="https://laws.e-gov.go.jp/law/416M60000080016"
+                href={NATIONAL_TUITION_SOURCE}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
               >
                 e-Gov「国立大学等の授業料その他の費用に関する省令」
               </a>
-              （授業料535,800円、入学料282,000円の標準額）
+              （国立の標準額を使用。公立を含め実際の納付額は学校ごとに異なります）
             </li>
             <li>
               私立大学・大学院：
               <a
-                href="https://www.jasso.go.jp/statistics/gakusei_chosa/index.html"
+                href={STUDENT_COST_SOURCE}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
               >
                 JASSO「学生生活調査」
               </a>
-              の学費区分を参考にした目安
+              の学費区分を参考にした試算用の仮定で、学部別の公表平均そのものではありません。
             </li>
             <li>
               子供本人の生活費：
@@ -2036,9 +1265,9 @@ export default function ForecastPage() {
               />
               {settings.housingType === "持ち家" ? (
                 <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/60 p-3 text-xs text-zinc-600">
-                  <div className="font-medium text-zinc-700">住居の維持費（リタイア後）</div>
-                  <div className="mt-1 text-zinc-900">月 {Math.round(settings.monthlyHousingMaintenance / 10000 * 10) / 10}万円・年換算 {formatCurrency(settings.monthlyHousingMaintenance * 12)}</div>
-                  <div className="mt-1 text-[11px] text-zinc-500">ローン完済後はリタイア前の「維持費」をそのまま計上します</div>
+                  <div className="font-medium text-zinc-700">住居費（退職後支出の初年・現在価値）</div>
+                  <div className="mt-1 text-zinc-900">月 {formatCurrency(retiredMonthlyHousing)}・年換算 {formatCurrency(retiredMonthlyHousing * 12)}</div>
+                  <div className="mt-1 text-xs text-zinc-600">退職しても{settings.housingEndAge}歳までは返済額、その翌年から維持費を計上します。</div>
                 </div>
               ) : (
                 <NumberField
@@ -2067,12 +1296,10 @@ export default function ForecastPage() {
               label="リタイア後の年間支出"
               value={
                 settings.monthlyLivingRetired * 12 +
-                (settings.housingType === "持ち家"
-                  ? settings.monthlyHousingMaintenance * 12
-                  : settings.monthlyHousingRetired * 12) +
+                retiredMonthlyHousing * 12 +
                 settings.otherAnnualRetired
               }
-              hint="4%ルールの必要資産はこの額の25倍"
+              hint="現在価値・子供費は別枠。25倍の目安は退職後支出に切り替わる年の費用で計算"
             />
           </>
         ) : (
@@ -2086,7 +1313,7 @@ export default function ForecastPage() {
                 step={0.1}
                 decimal
                 onChange={(v) => update("withdrawalPercent", v)}
-                hint="一般的な目安: 4%（インデックス運用）"
+                hint="毎年の年初残高に掛ける割合。初年度の金額を物価調整する4%ルールとは異なります"
               />
             </Grid>
 
@@ -2104,7 +1331,7 @@ export default function ForecastPage() {
                   FIRE判定の前提
                 </p>
                 <p className="text-[11px] text-zinc-500 mt-1 leading-relaxed">
-                  FIRE達成カードは、リタイア後支出・サイド収入・年金・配偶者収入を年次で見て、資産が想定寿命まで持つ最初の年齢を表示します。グラフの必要資産ラインは、希望リタイア時点の支出 × 25 の目安です。
+                  希望年齢より早く本業を辞めても資産が持つかは、年ごとの収支で調べます。以下の基準支出 × 25 は比較用の目安で、早期リタイアの判定式ではありません。
                 </p>
               </div>
               <Grid cols={2}>
@@ -2120,9 +1347,9 @@ export default function ForecastPage() {
                 />
                 {settings.housingType === "持ち家" ? (
                   <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/60 p-3 text-xs text-zinc-600">
-                    <div className="font-medium text-zinc-700">基準住居費（維持費）</div>
-                    <div className="mt-1 text-zinc-900">月 {Math.round(settings.monthlyHousingMaintenance / 10000 * 10) / 10}万円・年換算 {formatCurrency(settings.monthlyHousingMaintenance * 12)}</div>
-                    <div className="mt-1 text-[11px] text-zinc-500">持ち家はリタイア前の「維持費」をそのまま使用</div>
+                    <div className="font-medium text-zinc-700">基準住居費（退職後支出の初年・現在価値）</div>
+                    <div className="mt-1 text-zinc-900">月 {formatCurrency(retiredMonthlyHousing)}・年換算 {formatCurrency(retiredMonthlyHousing * 12)}</div>
+                    <div className="mt-1 text-xs text-zinc-600">25倍の目安に使う住居費です。定率取り崩しの額には別途加算しません。</div>
                   </div>
                 ) : (
                   <NumberField
@@ -2151,12 +1378,10 @@ export default function ForecastPage() {
                 label="4%ルールの基準年間支出"
                 value={
                   settings.monthlyLivingRetired * 12 +
-                  (settings.housingType === "持ち家"
-                    ? settings.monthlyHousingMaintenance * 12
-                    : settings.monthlyHousingRetired * 12) +
+                  retiredMonthlyHousing * 12 +
                   settings.otherAnnualRetired
                 }
-                hint="必要資産はこの額の25倍"
+                hint="現在価値。退職後支出に切り替わる年の費用×25は比較用で、資産寿命の判定には使いません"
               />
             </div>
           </>
@@ -2341,24 +1566,20 @@ export default function ForecastPage() {
           <SummaryCard
             label="リタイア時の予測資産"
             value={formatCompactJPY(Math.round(result.assetsAtRetirement)) + "円"}
-            tone={
-              result.assetsAtRetirement >= result.requiredAssetsAtRetirement
-                ? "green"
-                : "orange"
-            }
-            tooltip="希望リタイア時点の必要資産を上回るかで色を変えています"
+            tone="blue"
+            sub="希望退職年の年初・退職金の受取前"
           />
           <SummaryCard
-            label="FIRE 達成"
-            value={result.fireAge !== null ? `${result.fireAge} 歳` : "未達成"}
+            label="希望年齢より前のFIRE"
+            value={result.fireAge !== null ? `${result.fireAge} 歳` : "候補なし"}
             sub={
               yearsToFire !== null
                 ? `あと ${yearsToFire} 年`
-                : "前提条件では達成不可"
+                : "希望年齢での計画は資産寿命を参照"
             }
             tone={result.fireAge !== null ? "purple" : "gray"}
             href="#fire-definition"
-            tooltip="サイド収入・年金・配偶者収入を含め、FIRE後に資産が想定寿命まで持つ最初の年齢です"
+            tooltip="現在から希望リタイアの前年までで、退職金を当てにせず、想定寿命まで各年末資産が正になる最初の退職年齢です"
           />
           <SummaryCard
             label="資産寿命"
@@ -2369,13 +1590,15 @@ export default function ForecastPage() {
             }
             sub={
               result.depletionAge !== null
-                ? `想定寿命 ${appliedSettings.lifeAge} 歳より早い`
+                ? "退職後、年末資産が初めて0円以下"
                 : `想定寿命 ${appliedSettings.lifeAge} 歳`
             }
             tone={result.depletionAge !== null ? "red" : "green"}
           />
         </div>
       )}
+
+      {inputsValid && result && appliedSettings && <PlanComparison settings={appliedSettings} base={result} />}
 
       {/* Chart */}
       {inputsValid && result && appliedSettings && result.rows.length > 0 && (
@@ -2387,7 +1610,7 @@ export default function ForecastPage() {
             pensionStartAge={appliedSettings.pensionStartAge}
             depletionAge={result.depletionAge}
             requiredAtRetirement={result.requiredAssetsAtRetirement}
-            fireThresholdAssets={result.fireThresholdAssets}
+            assetsAtEarlyRetirement={result.assetsAtEarlyRetirement}
             fireScenarioRows={fireScenario?.result.rows ?? null}
           />
         </div>
@@ -2404,270 +1627,12 @@ export default function ForecastPage() {
         </div>
       )}
 
-      {/* 改善アクション：「では何を変えればよいか」を提示 */}
-      {inputsValid && result && appliedSettings && (
-        <div className="no-print"><ImprovementActions settings={appliedSettings} result={result} /></div>
-      )}
-
-      {!result && inputsValid && (
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 lg:p-7 relative overflow-hidden">
-          {/* 資産推移（サンプル） */}
-          <div className="flex items-start justify-between flex-wrap gap-2 mb-4">
-            <div>
-              <h3 className="text-base font-semibold text-zinc-400">
-                資産推移
-                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-medium text-zinc-500 align-middle">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  サンプル
-                </span>
-              </h3>
-              <p className="text-xs text-zinc-400 mt-1">
-                年末資産（名目額）/ 横軸: 年齢
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400">
-              <Legend dotClass="bg-zinc-900" label="資産推移" />
-              <Legend dotClass="bg-amber-400" label="リタイア" />
-              <Legend dotClass="bg-violet-400" label="FIRE" />
-              <Legend dotClass="bg-emerald-400" label="年金開始" />
-            </div>
-          </div>
-
-          {/* 実チャートと同寸の SVG ダミー */}
-          <div className="relative">
-            <svg
-              viewBox="0 0 1000 360"
-              className="w-full h-auto"
-              preserveAspectRatio="none"
-              aria-hidden
-            >
-              <defs>
-                <linearGradient id="placeholderArea" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor="#18181b" stopOpacity="0.10" />
-                  <stop offset="60%" stopColor="#18181b" stopOpacity="0.03" />
-                  <stop offset="100%" stopColor="#18181b" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-
-              {/* Y grid + labels（実チャート同様） */}
-              {[24, 105, 186, 267, 324].map((yPos, i) => (
-                <g key={i}>
-                  <line
-                    x1={70}
-                    x2={976}
-                    y1={yPos}
-                    y2={yPos}
-                    stroke="#f4f4f5"
-                    strokeDasharray="2 3"
-                  />
-                  <text x={62} y={yPos + 4} fontSize="10" fill="#d4d4d8" textAnchor="end">
-                    {["1.2億円", "9000万円", "6000万円", "3000万円", "0円"][i]}
-                  </text>
-                </g>
-              ))}
-
-              {/* リタイア後背景バンド */}
-              <rect x={620} y={24} width={356} height={300} fill="#fafafa" />
-
-              {/* 必要資産ライン */}
-              <line x1={70} x2={976} y1={140} y2={140} stroke="#fbbf24" strokeOpacity="0.5" strokeDasharray="4 4" strokeWidth="1" />
-              <text x={972} y={134} fontSize="10" fill="#d97706" textAnchor="end" opacity="0.6">
-                必要資産（4%ルール）
-              </text>
-
-              {/* エリア */}
-              <path
-                d="M 70 300 L 130 290 L 200 270 L 280 235 L 360 195 L 440 155 L 520 120 L 580 100 L 620 95 L 700 130 L 780 175 L 860 220 L 920 260 L 976 290 L 976 324 L 70 324 Z"
-                fill="url(#placeholderArea)"
-              />
-
-              {/* メインライン */}
-              <polyline
-                points="70,300 130,290 200,270 280,235 360,195 440,155 520,120 580,100 620,95 700,130 780,175 860,220 920,260 976,290"
-                fill="none"
-                stroke="#18181b"
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-
-              {/* イベント縦線 */}
-              {[
-                { x: 440, color: "#a78bfa", label: "FIRE" },
-                { x: 620, color: "#fbbf24", label: "リタイア" },
-                { x: 760, color: "#34d399", label: "年金開始" },
-              ].map((ev, i) => (
-                <g key={i}>
-                  <line
-                    x1={ev.x}
-                    x2={ev.x}
-                    y1={24}
-                    y2={324}
-                    stroke={ev.color}
-                    strokeOpacity="0.35"
-                    strokeDasharray="3 3"
-                    strokeWidth="1"
-                  />
-                  <text
-                    x={ev.x}
-                    y={36}
-                    fontSize="10"
-                    fill={ev.color}
-                    textAnchor="middle"
-                    fontWeight="600"
-                    opacity="0.7"
-                  >
-                    {ev.label}
-                  </text>
-                </g>
-              ))}
-
-              {/* X 軸ラベル */}
-              {[
-                { x: 70, label: "30" },
-                { x: 250, label: "40" },
-                { x: 440, label: "50" },
-                { x: 620, label: "60" },
-                { x: 800, label: "70" },
-                { x: 976, label: "85" },
-              ].map((t, i) => (
-                <text
-                  key={i}
-                  x={t.x}
-                  y={348}
-                  fontSize="10"
-                  fill="#d4d4d8"
-                  textAnchor="middle"
-                >
-                  {t.label}
-                </text>
-              ))}
-            </svg>
-          </div>
-
-          {/* 収入と支出の推移（プレビュー） */}
-          <div className="mt-8 pt-6 border-t border-zinc-100">
-            <div className="flex items-start justify-between flex-wrap gap-2 mb-4">
-              <div>
-                <h3 className="text-base font-semibold text-zinc-400">
-                  収入と支出の推移
-                  <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 text-[10px] font-medium text-zinc-500 align-middle">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    サンプル
-                  </span>
-                </h3>
-                <p className="text-xs text-zinc-400 mt-1">
-                  年間収入（実線）と支出（積み上げ）/ 横軸: 年齢
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400">
-                <Legend dotClass="" colorHex="#18181b" label={settings.spouse.enabled ? "収入（本人＋配偶者）" : "収入"} />
-                <Legend dotClass="" colorHex="#3b82f6" label="生活費" />
-                <Legend dotClass="" colorHex="#10b981" label="住居費" />
-                <Legend dotClass="" colorHex="#f59e0b" label="その他" />
-              </div>
-            </div>
-
-            <div className="relative">
-              <svg
-                viewBox="0 0 1000 320"
-                className="w-full h-auto"
-                preserveAspectRatio="none"
-                aria-hidden
-              >
-                {/* Y grid + labels */}
-                {[24, 95, 166, 237, 284].map((yPos, i) => (
-                  <g key={i}>
-                    <line
-                      x1={70}
-                      x2={976}
-                      y1={yPos}
-                      y2={yPos}
-                      stroke="#f4f4f5"
-                      strokeDasharray="2 3"
-                    />
-                    <text x={62} y={yPos + 4} fontSize="10" fill="#d4d4d8" textAnchor="end">
-                      {["1000万円", "750万円", "500万円", "250万円", "0円"][i]}
-                    </text>
-                  </g>
-                ))}
-
-                {/* リタイア後背景バンド */}
-                <rect x={620} y={24} width={356} height={260} fill="#fafafa" />
-
-                {/* 積み上げエリア（下から: 生活費 → 住居費 → その他） */}
-                {/* 生活費 */}
-                <path
-                  d="M 70 220 L 200 215 L 360 210 L 520 205 L 620 205 L 760 215 L 900 220 L 976 222 L 976 284 L 70 284 Z"
-                  fill="#3b82f6"
-                  fillOpacity="0.7"
-                />
-                {/* 住居費 */}
-                <path
-                  d="M 70 175 L 200 172 L 360 168 L 520 165 L 620 168 L 760 195 L 900 220 L 976 222 L 976 222 L 900 220 L 760 215 L 620 205 L 520 205 L 360 210 L 200 215 L 70 220 Z"
-                  fill="#10b981"
-                  fillOpacity="0.7"
-                />
-                {/* その他 */}
-                <path
-                  d="M 70 150 L 200 148 L 360 145 L 520 142 L 620 148 L 760 178 L 900 205 L 976 210 L 976 222 L 900 220 L 760 195 L 620 168 L 520 165 L 360 168 L 200 172 L 70 175 Z"
-                  fill="#f59e0b"
-                  fillOpacity="0.7"
-                />
-
-                {/* 収入線（リタイアにかけて0へ滑らかに） */}
-                <polyline
-                  points="70,95 200,80 360,60 520,52 600,55 620,95 640,180 680,255 720,284 976,284"
-                  fill="none"
-                  stroke="#18181b"
-                  strokeWidth="1.75"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-
-                {/* リタイア縦線 */}
-                <line x1={620} x2={620} y1={24} y2={284} stroke="#fbbf24" strokeOpacity="0.35" strokeDasharray="3 3" strokeWidth="1" />
-                <text x={620} y={36} fontSize="10" fill="#d97706" textAnchor="middle" fontWeight="600" opacity="0.7">
-                  リタイア
-                </text>
-
-                {/* X 軸ラベル */}
-                {[
-                  { x: 70, label: "30" },
-                  { x: 250, label: "40" },
-                  { x: 440, label: "50" },
-                  { x: 620, label: "60" },
-                  { x: 800, label: "70" },
-                  { x: 976, label: "85" },
-                ].map((t, i) => (
-                  <text key={i} x={t.x} y={308} fontSize="10" fill="#d4d4d8" textAnchor="middle">
-                    {t.label}
-                  </text>
-                ))}
-              </svg>
-            </div>
-          </div>
-
-          {/* ごく薄いオーバーレイ（サンプルと示す程度、グラフは見えるまま） */}
-          <div className="absolute inset-0 bg-white/10 pointer-events-none rounded-2xl" />
-
-          {/* 下部スリムバナー */}
-          <div className="absolute bottom-3 inset-x-3 pointer-events-none">
-            <div className="bg-zinc-900/75 backdrop-blur-sm rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs text-white/90">
-              <span>入力して</span>
-              <span className="font-semibold text-white">「計算する」</span>
-              <span>を押すと、このグラフがあなたの試算結果に切り替わります</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Detail table */}
-      {inputsValid && result && result.rows.length > 0 && (() => {
+      {inputsValid && result && appliedSettings && result.rows.length > 0 && (() => {
         const isFireTable = tableScenario === "fire" && fireScenario !== null;
         const tableData = isFireTable && fireScenario ? fireScenario.result : result;
         const tableRetireAge =
-          isFireTable && fireScenario ? fireScenario.settings.retireAge : settings.retireAge;
+          isFireTable && fireScenario ? fireScenario.settings.retireAge : appliedSettings.retireAge;
         return (
         <Panel>
           <PanelHeader
@@ -2825,280 +1790,21 @@ export default function ForecastPage() {
         );
       })()}
 
-      <p className="text-xs text-zinc-400 leading-relaxed">
-        ※ 教育費は文部科学省「子供の学習費調査」「学生生活調査」を参考にした標準額（年額）。塾は小4〜高3、入学金は小1・中1・高1・大1・院1の各時点で計上。子供本人の生活費と習い事は入力値を年次費用に反映します。住居費は終了年齢を超えると0（住宅ローン完済を想定）。
-        FIRE 判定は「年末資産 ≥ リタイア後年間支出（子供費除く・現在価値）× 25」のインフレ補正版。インフレは支出費目に毎年適用し、賃貸時の家賃は名目固定（インフレ非適用）で計算します。給与・サイド収入は個別の上昇率を有効にした場合のみ増加、年金は入力した受給見込み額を据え置きます。税・社会保険は考慮していないため目安としてご利用ください。
-      </p>
-      <p className="text-[11px] text-zinc-400">
-        データ基準: 2026年4月時点（年金は令和6年度老齢基礎年金満額816,000円/年を使用。習い事はコドモブースター、プロリア英会話、テニス料金相場ページの公開レンジから代表値を設定）
-      </p>
-
-      <div className="no-print">
-        {/* AdSense審査通過後に有効化
-        <AdSlot slot="0000000000" />
-        */}
-      </div>
-
-      {/* SEO: FIRE 解説セクション */}
-      <section id="fire-definition" className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 lg:p-8 space-y-6 scroll-mt-24">
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900 mb-2">
-            このシミュレーターでわかること
-          </h2>
-          <p className="text-sm text-zinc-700 leading-relaxed">
-            年齢・年収・支出・子供費・住居費・年金まで入力すると、将来の資産推移と必要資金の目安をまとめて確認できます。
-            早めのリタイアを目指す人にも、家計の見通しを整えたい人にも使える無料ツールです。
-          </p>
+      <section id="fire-definition" className="scroll-mt-24 rounded-2xl border border-zinc-200 bg-white p-5 text-sm leading-relaxed text-zinc-700 sm:p-6">
+        <h2 className="text-lg font-semibold text-zinc-900">25倍の目安と、早く退職できる年齢は別の数字です</h2>
+        <p className="mt-2">
+          例えば月25万円なら、年300万円の25倍は7,500万円。これは子供費や年金・副収入を含まない比較用の金額です。
+          一方「希望年齢より前のFIRE」は、今から希望年齢の前年まで、各年に退職した場合の収支を試します。
+          希望年齢で退職した場合は「資産寿命」と「年次明細」を見てください。
+        </p>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+          <Link href="/how-to-use#model" className="underline underline-offset-2">初年度の資産を手計算する</Link>
+          <Link href="/guide/kyouiku-hi#overlap" className="underline underline-offset-2">大学入学が重なる年の例</Link>
+          <Link href="/guide" className="underline underline-offset-2">ほかのガイドを探す</Link>
         </div>
-
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900 mb-2">
-            FIRE（経済的自立）とは？必要資金の目安と計算方法
-          </h2>
-          <p className="text-sm text-zinc-700 leading-relaxed mb-3">
-            必要額の目安は <strong>「リタイア後の年間支出 × 25」</strong>です。
-            たとえば月25万円で暮らすなら、年300万円 × 25 = <strong>7,500万円</strong>が必要資産の目安です。
-            このツールのFIRE達成年齢は、サイド収入・年金・配偶者収入などのFIRE後収入も年ごとに入れて、想定寿命まで資産が持つかで判定します。
-          </p>
-          <ul className="text-sm text-zinc-700 list-disc pl-5 space-y-1">
-            <li>月20万円で暮らす場合 → 年240万円 × 25 = <strong>6,000万円</strong></li>
-            <li>月30万円で暮らす場合 → 年360万円 × 25 = <strong>9,000万円</strong></li>
-            <li>月40万円で暮らす場合 → 年480万円 × 25 = <strong>1.2億円</strong></li>
-          </ul>
-        </div>
-
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900 mb-2">
-            もっと詳しく知りたい方へ｜FIREガイド
-          </h2>
-          <p className="text-sm text-zinc-700 leading-relaxed mb-3">
-            FIREの意味や種類、4%ルールの根拠、必要資金の計算手順、教育費の目安、達成までのロードマップを、
-            はじめての方にもわかりやすく解説しています。
-          </p>
-          <ul className="text-sm list-disc pl-5 space-y-1.5">
-            {GUIDES.map((g) => (
-              <li key={g.slug}>
-                <Link
-                  href={`/guide/${g.slug}`}
-                  className="text-zinc-800 underline underline-offset-2 hover:text-zinc-950"
-                >
-                  {g.heading}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm">
-            <Link
-              href="/guide"
-              className="inline-flex items-center gap-1 font-medium text-zinc-900 underline underline-offset-2"
-            >
-              FIREガイドの記事一覧を見る
-              <span aria-hidden>→</span>
-            </Link>
-          </p>
-        </div>
-
-        <div>
-          <h2 className="text-xl font-semibold text-zinc-900 mb-3">
-            FIRE・資産シミュレーションのよくある質問
-          </h2>
-          <dl className="divide-y divide-zinc-100">
-            <div className="py-4">
-              <dt className="text-sm font-semibold text-zinc-900">
-                Q. FIREとは何ですか？
-              </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-zinc-700">
-                FIRE（Financial Independence, Retire
-                Early）とは、十分な資産を築いて運用益で生活し、働き方を自由に選べる状態を指します。
-                一般に年間支出の25倍の資産を作り、年4%以内で取り崩せば資産が長持ちしやすいと言われます（4%ルール）。
-                「二度と働かないこと」ではなく、お金のために働く必要がない状態＝選択肢を持つことがFIREの本質です。
-                詳しくは{" "}
-                <Link href="/guide/fire-toha" className="underline underline-offset-2 hover:text-zinc-950">
-                  FIREとは？の記事
-                </Link>{" "}
-                で解説しています。
-              </dd>
-            </div>
-            <div className="py-4">
-              <dt className="text-sm font-semibold text-zinc-900">
-                Q. FIREにはいくら必要ですか？
-              </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-zinc-700">
-                目安は「リタイア後の年間支出 ×
-                25倍」です。月25万円で暮らすなら年300万円 × 25 =
-                7,500万円が必要資産の目安になります。結婚・子育て・住居費・教育費を含めるとさらに増えるため、
-                本シミュレーターで個別に試算するのが確実です。計算手順は{" "}
-                <Link href="/guide/hitsuyou-shikin" className="underline underline-offset-2 hover:text-zinc-950">
-                  必要資金の計算の記事
-                </Link>{" "}
-                で紹介しています。
-              </dd>
-            </div>
-            <div className="py-4">
-              <dt className="text-sm font-semibold text-zinc-900">
-                Q. 結婚や子育てがあってもFIREできますか？
-              </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-zinc-700">
-                可能ですが、教育費・住居費を含めた現実的な試算が欠かせません。本シミュレーターは、
-                子供の人数・進学プラン（公立／私立、大学・大学院）・塾代・配偶者の収入まで反映して必要資産を算出します。
-                教育費の目安は{" "}
-                <Link href="/guide/kyouiku-hi" className="underline underline-offset-2 hover:text-zinc-950">
-                  子供の教育費の記事
-                </Link>{" "}
-                をご覧ください。
-              </dd>
-            </div>
-            <div className="py-4">
-              <dt className="text-sm font-semibold text-zinc-900">
-                Q. 入力したデータは保存・送信されますか？
-              </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-zinc-700">
-                入力したシミュレーションデータはお使いのブラウザ内にのみ保存され、サーバーへは送信されません。
-                個人を特定する情報の入力も不要です。詳しくは{" "}
-                <Link href="/privacy-policy" className="underline underline-offset-2 hover:text-zinc-950">
-                  プライバシーポリシー
-                </Link>{" "}
-                をご確認ください。
-              </dd>
-            </div>
-            <div className="py-4">
-              <dt className="text-sm font-semibold text-zinc-900">
-                Q. このシミュレーターは無料で使えますか？
-              </dt>
-              <dd className="mt-2 text-sm leading-relaxed text-zinc-700">
-                はい、登録不要ですべての機能を無料でご利用いただけます。年齢・年収・支出・年金・家族構成を入力するだけで、
-                将来の資産推移とFIREに必要な資金の目安をグラフで確認できます。
-              </dd>
-            </div>
-          </dl>
-        </div>
-
       </section>
     </div>
   );
-}
-
-// =============================================================================
-// 改善アクション提案：入力を変えると結果がどう変わるか
-// =============================================================================
-
-interface ImprovementAction {
-  title: string;
-  value: string;
-  hint: string;
-  tone: "blue" | "amber" | "violet" | "emerald";
-}
-
-function buildImprovementActions(
-  s: FireSettings,
-  result: SimulationResult
-): ImprovementAction[] {
-  const actions: ImprovementAction[] = [];
-  const reachedFire = result.fireAge !== null;
-  const lasts = result.lastsToLifeAge;
-
-  // すでに余裕で達成 → ポジティブメッセージのみ
-  if (reachedFire && lasts) {
-    const yearsToFire = Math.max(0, (result.fireAge ?? s.retireAge) - s.currentAge);
-    actions.push({
-      title: "FIRE達成までの年数",
-      value: `${yearsToFire} 年`,
-      hint: `${result.fireAge}歳でFIRE達成、想定寿命${s.lifeAge}歳まで資産が持続します`,
-      tone: "emerald",
-    });
-    // それでも年金開始前にどれだけ余裕あるかを示す
-    const peakMan = formatCompactJPY(Math.round(result.peakAssets));
-    actions.push({
-      title: "ピーク時の資産",
-      value: `${peakMan}円`,
-      hint: "余裕があれば、生活水準を上げる/早めにリタイアする選択も可能です",
-      tone: "blue",
-    });
-    return actions;
-  }
-
-  // 1) 不足額 → 月あたり追加積立額
-  const shortfall = Math.max(
-    0,
-    result.requiredAssetsAtRetirement - result.assetsAtRetirement
-  );
-  const yearsToRetire = Math.max(1, s.retireAge - s.currentAge);
-  if (shortfall > 0) {
-    const r = clampNumber(s.returnRate) / 100;
-    const rm = r / 12;
-    const n = yearsToRetire * 12;
-    const factor = rm > 0 ? (Math.pow(1 + rm, n) - 1) / rm : n;
-    const monthly = factor > 0 ? shortfall / factor : 0;
-    actions.push({
-      title: "毎月いくら追加で積み立てれば必要資産に届くか",
-      value: `+ ${formatCompactJPY(Math.round(monthly))}円 / 月`,
-      hint: `あと${yearsToRetire}年、リタイア前利回り${s.returnRate}%で運用した想定`,
-      tone: "blue",
-    });
-  }
-
-  // 2) リタイアを何歳まで遅らせれば達成
-  let suggestedRetire: number | null = null;
-  const maxTry = Math.min(s.lifeAge - 1, s.retireAge + 20);
-  for (let ra = s.retireAge + 1; ra <= maxTry; ra++) {
-    const sim = simulate({ ...s, retireAge: ra });
-    if (
-      sim.lastsToLifeAge &&
-      sim.assetsAtRetirement >= sim.requiredAssetsAtRetirement
-    ) {
-      suggestedRetire = ra;
-      break;
-    }
-  }
-  if (suggestedRetire !== null) {
-    actions.push({
-      title: "リタイアを遅らせると達成できる年齢",
-      value: `${suggestedRetire} 歳`,
-      hint: `現在の希望(${s.retireAge}歳)から +${suggestedRetire - s.retireAge}年。資産寿命も伸びます`,
-      tone: "violet",
-    });
-  }
-
-  // 3) サイド収入で資産寿命を延ばす
-  if (result.depletionAge !== null) {
-    let neededSide: number | null = null;
-    for (let inc = 200_000; inc <= 6_000_000; inc += 200_000) {
-      const sim = simulate({ ...s, sideIncomeAnnual: inc });
-      if (sim.lastsToLifeAge) {
-        neededSide = inc;
-        break;
-      }
-    }
-    if (neededSide !== null) {
-      actions.push({
-        title: "サイド収入で資産寿命を寿命まで伸ばすには",
-        value: `年 ${formatCompactJPY(neededSide)}円`,
-        hint: `月あたり 約 ${formatCompactJPY(Math.round(neededSide / 12))}円。${s.retireAge}〜${s.sideIncomeUntilAge}歳で継続`,
-        tone: "amber",
-      });
-    }
-  }
-
-  // 4) 何も提案できなかった場合のフォールバック
-  if (actions.length === 0) {
-    if (!lasts && result.depletionAge !== null) {
-      actions.push({
-        title: "資産が枯渇する年齢",
-        value: `${result.depletionAge} 歳`,
-        hint: "リタイア後の支出を見直すか、サイド収入の上乗せを検討しましょう",
-        tone: "amber",
-      });
-    } else if (!reachedFire) {
-      actions.push({
-        title: "改善のヒント",
-        value: "支出 / リタイア年齢 / 利回り",
-        hint: "支出を10〜20%下げる、リタイアを数年遅らせる、利回りを見直すと結果が大きく変わります",
-        tone: "blue",
-      });
-    }
-  }
-
-  return actions;
 }
 
 // =============================================================================
@@ -3440,77 +2146,6 @@ function SummaryCard({
 }
 
 // =============================================================================
-// 改善アクション表示
-// =============================================================================
-
-function ImprovementActions({
-  settings,
-  result,
-}: {
-  settings: FireSettings;
-  result: SimulationResult;
-}) {
-  const actions = useMemo(
-    () => buildImprovementActions(settings, result),
-    [settings, result]
-  );
-  if (actions.length === 0) return null;
-
-  const accent: Record<ImprovementAction["tone"], string> = {
-    blue: "border-blue-200 bg-blue-50/50",
-    amber: "border-amber-200 bg-amber-50/50",
-    violet: "border-violet-200 bg-violet-50/50",
-    emerald: "border-emerald-200 bg-emerald-50/50",
-  };
-  const dot: Record<ImprovementAction["tone"], string> = {
-    blue: "bg-blue-500",
-    amber: "bg-amber-500",
-    violet: "bg-violet-500",
-    emerald: "bg-emerald-500",
-  };
-  const text: Record<ImprovementAction["tone"], string> = {
-    blue: "text-blue-700",
-    amber: "text-amber-700",
-    violet: "text-violet-700",
-    emerald: "text-emerald-700",
-  };
-
-  return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 lg:p-7">
-      <div className="mb-5">
-        <h3 className="text-base font-semibold text-zinc-900">
-          リタイア計画を達成するためのヒント
-        </h3>
-        <p className="text-xs text-zinc-500 mt-1">
-          リタイア時に必要な資産（寿命まで取り崩しても足りる額）に届くために、何を変えると結果がどう変わるかを試算しています
-        </p>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        {actions.map((a, i) => (
-          <div
-            key={i}
-            className={`rounded-xl border p-4 ${accent[a.tone]}`}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <span className={`w-1.5 h-1.5 rounded-full ${dot[a.tone]}`} />
-              <p className={`text-[11px] uppercase tracking-wider font-medium ${text[a.tone]}`}>
-                {a.title}
-              </p>
-            </div>
-            <p className="text-xl font-semibold text-zinc-900 tabular-nums leading-tight">
-              {a.value}
-            </p>
-            <p className="text-xs text-zinc-600 mt-1.5 leading-relaxed">
-              {a.hint}
-            </p>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-// =============================================================================
 // Assets chart (SVG)
 // =============================================================================
 
@@ -3521,7 +2156,7 @@ function AssetsChart({
   pensionStartAge,
   depletionAge,
   requiredAtRetirement,
-  fireThresholdAssets,
+  assetsAtEarlyRetirement,
   fireScenarioRows,
 }: {
   rows: YearRow[];
@@ -3530,7 +2165,7 @@ function AssetsChart({
   pensionStartAge: number;
   depletionAge: number | null;
   requiredAtRetirement: number;
-  fireThresholdAssets: number | null;
+  assetsAtEarlyRetirement: number | null;
   fireScenarioRows?: YearRow[] | null;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -3550,15 +2185,10 @@ function AssetsChart({
   const ageSpan = Math.max(1, maxAge - minAge);
 
   const fireRows = fireScenarioRows && fireScenarioRows.length > 0 ? fireScenarioRows : null;
-  // FIRE達成シナリオの線は、FIRE縦線と通常線が交わる点を起点に、FIRE年齢以降のみ描画する。
-  // 起点 = 通常シナリオの fireAge 年末資産（縦線「FIRE」とぴったり交わる点）
+  // 共通するのは退職前年の年末まで。退職年は給与のない方の実際の年末残高を使う。
   const fireSegment =
     fireRows && fireAge !== null
-      ? (() => {
-          const startRow = rows.find((r) => r.age === fireAge);
-          const tail = fireRows.filter((r) => r.age > fireAge);
-          return startRow ? [startRow, ...tail] : tail;
-        })()
+      ? fireRows.filter((r) => r.age >= fireAge - 1)
       : null;
   const allEndAssets = fireSegment
     ? [...rows.map((r) => r.endAssets), ...fireSegment.map((r) => r.endAssets)]
@@ -3714,11 +2344,11 @@ function AssetsChart({
             />
           )}
 
-          {/* Horizontal reference line: FIRE達成時の資産水準（あれば）、なければ4%ルールの必要資産 */}
+          {/* 候補がなければ、退職可否ではなく支出の25倍を比較線に使う。 */}
           {(() => {
-            const useFire = fireThresholdAssets !== null && fireThresholdAssets > 0;
-            const value = useFire ? (fireThresholdAssets as number) : requiredAtRetirement;
-            const label = useFire ? "FIRE達成水準" : "必要資産（4%ルール）";
+            const useFire = assetsAtEarlyRetirement !== null;
+            const value = assetsAtEarlyRetirement ?? requiredAtRetirement;
+            const label = useFire ? "前倒し退職時の年初資産" : "退職後支出の25倍（目安）";
             if (!(value > 0)) return null;
             const yPos = y(value);
             if (!(yPos > PAD_T && yPos < PAD_T + innerH)) return null;
@@ -4553,12 +3183,12 @@ function ChildrenSection({
                       塾に通わせる学期
                     </span>
                     <a
-                      href="https://www.mext.go.jp/b_menu/toukei/chousa03/gakushuuhi/1268091.htm"
+                      href={SCHOOL_COST_SOURCE}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[10px] text-zinc-500 hover:text-zinc-900 underline"
                     >
-                      出典: 文部科学省「子供の学習費調査」
+                      調査平均と比較（表示額は通塾する場合の仮定）
                     </a>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

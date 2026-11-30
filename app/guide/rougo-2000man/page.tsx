@@ -73,13 +73,13 @@ export default function Rougo2000manPage() {
           <section className="mt-8">
             <h2 className="text-xl font-semibold text-zinc-900">「2000万円」はどこから来た数字？</h2>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              この数字は、2019年に金融庁の金融審議会がまとめた報告書がきっかけです。当時のある調査で、
-              <strong>高齢夫婦の無職世帯</strong>の家計収支を見ると、年金などの収入だけでは
+              出発点は、2019年の<a className="underline underline-offset-2" href="https://www.fsa.go.jp/singi/singi_kinyu/tosin/20190603/01.pdf">金融審議会 市場ワーキング・グループ報告書「高齢社会における資産形成・管理」（PDF）</a>です。
+              引用された2017年の家計調査で、<strong>夫65歳以上・妻60歳以上の夫婦のみの無職世帯</strong>の家計収支を見ると、年金などの収入だけでは
               毎月およそ5万円ほど支出が上回っていました。
             </p>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
-              この「毎月約5万円の不足」が20〜30年続くと仮定すると、
-              <strong>5万円 × 12か月 × 30年 ≒ 約1,800万〜2,000万円</strong>になります。
+              報告書はこの不足が続く場合を20年で約1,300万円、30年で約2,000万円と例示しました。
+              月の不足をちょうど5万円に丸めて手計算すれば、5万円 × 12か月 × 30年＝1,800万円です。
               これが「老後2000万円問題」として広まった数字の正体です。
             </p>
             <p className="mt-3 text-xs leading-relaxed text-zinc-400">
@@ -121,7 +121,7 @@ export default function Rougo2000manPage() {
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-zinc-700">
               <li>
                 <strong>1階：国民年金（基礎年金）</strong>
-                ── 20歳以上の全員が対象。原則65歳から受け取れます。
+                ── 日本国内に住む20歳以上60歳未満の人が原則加入します。受給資格期間などの条件を満たせば原則65歳から受け取れます。
               </li>
               <li>
                 <strong>2階：厚生年金</strong>
@@ -130,7 +130,7 @@ export default function Rougo2000manPage() {
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-zinc-700">
               つまり会社員は「基礎年金＋厚生年金」を、自営業などの人は「基礎年金」を受け取るのが基本です。
-              自分の見込み額は、日本年金機構の<strong>「ねんきん定期便」やねんきんネット</strong>で確認できます。
+              自分の見込み額は、「ねんきん定期便」や<a href="https://www.nenkin.go.jp/denshibenri_kojin/n_net/utilization/estimatedamount.html" className="underline underline-offset-2">日本年金機構「ねんきんネット」の年金見込額試算</a>で確認できます。
               FIRE計画では、この見込み額を必ず前提に入れましょう。
             </p>
           </section>

@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "tsc --target es2022 --module commonjs --skipLibCheck --outDir build/model-tests tests/model.test.ts && node --test build/model-tests/tests/model.test.js",
     "lint": "eslint"
   },
   "dependencies": {

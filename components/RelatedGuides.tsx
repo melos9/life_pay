@@ -1,14 +1,23 @@
 import Link from "next/link";
-import { relatedGuides } from "@/lib/guides";
+import { getGuide, relatedGuides } from "@/lib/guides";
+import { GuideAd } from "@/components/GuideAd";
 
 /**
  * ガイド記事末尾に置く「関連ガイド」+ シミュレーターへの導線。
  * currentSlug を除いた記事を最大3件表示する。
  */
 export function RelatedGuides({ currentSlug }: { currentSlug: string }) {
-  const items = relatedGuides(currentSlug);
+  const guide = getGuide(currentSlug)!;
+  const items = relatedGuides(guide);
+  const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
+  const slot = process.env.NEXT_PUBLIC_ADSENSE_GUIDE_SLOT;
   return (
     <section className="mt-10 border-t border-zinc-200 pt-8">
+      <p className="mb-5 text-xs leading-relaxed text-zinc-600">
+        最終更新：<time dateTime={guide.updated}>{guide.updated}</time>
+        {" · "}<Link href="/about" className="underline underline-offset-2">執筆・編集：当サイト運営者</Link>
+        {" · "}<Link href="/contact" className="underline underline-offset-2">訂正を知らせる</Link>
+      </p>
       <h2 className="text-lg font-semibold text-zinc-900">関連ガイド</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {items.map((g) => (
@@ -46,6 +55,7 @@ export function RelatedGuides({ currentSlug }: { currentSlug: string }) {
           <span aria-hidden>→</span>
         </Link>
       </div>
+      {client && slot && <GuideAd key={currentSlug} client={client} slot={slot} />}
     </section>
   );
 }
